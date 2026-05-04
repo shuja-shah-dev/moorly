@@ -1,0 +1,208 @@
+<!doctype html><meta charset=utf-8><title>theme</title>
+<style>
+@font-face{font-family:"Instrument Serif";src:url(InstrumentSerif-Regular.ttf);font-weight:400}
+/* Satoshi is self-hosted in the real build; Inter is a stand-in in this render only */
+:root{--navy:#071B2B;--teal:#167D8D;--aqua:#B9E4E8;--grey:#EEEEEE;--coral:#FF8A7A;
+--sans:"Satoshi","Inter",system-ui,sans-serif;--serif:"Instrument Serif",serif;
+--r-sm:16px;--r-md:24px;--r-lg:32px;--r-xl:40px;--r-pill:999px;
+--ls-display:-.025em;--ls-head:-.015em;--ls-body:0;--ls-small:.01em;--ls-label:.09em;
+--bg:var(--navy);--text:var(--grey);--text2:rgba(238,238,238,.66);--text3:rgba(238,238,238,.42);
+--gbd:rgba(185,228,232,.24);--gtint:rgba(185,228,232,.07);--chip:rgba(185,228,232,.12);--accent:var(--aqua);--onaccent:var(--navy);--err:var(--coral)}
+.light{--bg:var(--grey);--text:var(--navy);--text2:rgba(7,27,43,.68);--text3:rgba(7,27,43,.45);--gbd:rgba(255,255,255,.8);--gtint:rgba(255,255,255,.42);--chip:rgba(22,125,141,.12);--accent:var(--navy);--onaccent:var(--grey);--err:#B3382C}
+*{box-sizing:border-box;margin:0}body{background:#222;font:15px/1.45 var(--sans);letter-spacing:var(--ls-body);font-variant-numeric:tabular-nums}
+.f{width:1440px;height:880px;position:relative;overflow:hidden;background:var(--bg);color:var(--text);margin-bottom:20px}
+.waves{position:absolute;inset:0;z-index:0}
+.glass{position:relative;background:linear-gradient(135deg,rgba(255,255,255,.15),var(--gtint) 42%,rgba(255,255,255,.03));backdrop-filter:blur(28px) saturate(170%);-webkit-backdrop-filter:blur(28px) saturate(170%);border:1px solid var(--gbd);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(255,255,255,.06),0 24px 60px -24px rgba(0,0,0,.6);border-radius:var(--r-xl)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(118deg,rgba(255,255,255,.26),rgba(255,255,255,0) 30%);pointer-events:none}
+.light .glass{box-shadow:inset 0 1.5px 0 #fff,0 24px 60px -28px rgba(7,27,43,.35)}
+.shell{position:absolute;inset:20px;z-index:1;display:flex;gap:16px}
+.side{width:var(--sw,264px);flex:none;padding:22px 14px;display:flex;flex-direction:column;gap:6px;border-radius:var(--r-xl)}
+.brand{display:flex;align-items:center;gap:12px;padding:0 10px 18px;font:400 28px/1 var(--serif);letter-spacing:var(--ls-display)}
+.mark{width:36px;height:36px;border-radius:14px;background:linear-gradient(140deg,var(--aqua),var(--teal));display:grid;place-items:center;flex:none}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:var(--ls-label);color:var(--text3);padding:14px 14px 6px}
+.nav{display:flex;align-items:center;gap:14px;height:46px;padding:0 14px;border-radius:var(--r-pill);color:var(--text2);font-weight:500;letter-spacing:var(--ls-small);white-space:nowrap}
+.nav svg{width:20px;height:20px;flex:none}.nav.on{background:var(--chip);color:var(--text);box-shadow:inset 0 0 0 1px var(--gbd),inset 0 1px 0 rgba(255,255,255,.3)}
+.col .nav{justify-content:center;padding:0;width:56px;margin:0 auto}.col .nav span,.col .lbl,.col .brand span{display:none}.col .brand{justify-content:center;padding:0 0 18px}
+.grip{position:absolute;right:-9px;top:50%;width:6px;height:64px;margin-top:-32px;border-radius:9px;background:var(--aqua);opacity:.55;z-index:3}
+.spacer{flex:1}
+.collapse{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:var(--r-pill);color:var(--text2);font-size:13px}
+.col .collapse{justify-content:center;padding:0}.col .collapse span{display:none}
+.main{flex:1;display:flex;flex-direction:column;gap:16px;min-width:0}
+.top{height:68px;border-radius:var(--r-pill);display:flex;align-items:center;padding:0 12px 0 14px;gap:14px;flex:none}
+.ibtn{width:44px;height:44px;border-radius:var(--r-pill);display:grid;place-items:center;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd);flex:none}
+.ibtn svg{width:20px;height:20px}
+.crumbs{display:flex;align-items:center;gap:10px;font-weight:500;color:var(--text2);letter-spacing:var(--ls-small)}
+.crumbs b{color:var(--text);font-weight:700;letter-spacing:var(--ls-head)}.crumbs i{font-style:normal;color:var(--text3)}
+.pill{height:40px;padding:0 16px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:8px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd);font-size:13.5px;font-weight:500;color:var(--text2);white-space:nowrap}
+.avatar{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px 0 5px;border-radius:var(--r-pill);background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd);font-weight:600}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(140deg,var(--aqua),var(--teal));color:var(--navy);display:grid;place-items:center;font-size:14px;font-weight:700}
+.body{flex:1;display:flex;gap:16px;min-height:0}
+.panel{flex:1;padding:26px 28px;min-width:0;display:flex;flex-direction:column}
+.btn{height:44px;padding:0 22px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:var(--ls-small);background:var(--accent);color:var(--onaccent);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 24px -10px var(--teal)}
+.btn.g{background:var(--chip);color:var(--text);box-shadow:inset 0 0 0 1px var(--gbd)}
+.seg{display:inline-flex;padding:4px;border-radius:var(--r-pill);background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd)}.seg span{padding:8px 18px;border-radius:var(--r-pill);font-weight:600;font-size:13.5px;color:var(--text2)}.seg .on{background:var(--accent);color:var(--onaccent)}
+.cal{position:relative;flex:1;display:grid;grid-template-columns:64px repeat(4,1fr);margin-top:18px;min-height:0}
+.hc{position:relative;border-left:1px solid var(--gbd)}
+.hh{height:48px;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:var(--ls-head)}
+.hr{position:absolute;left:0;right:0;border-top:1px solid rgba(185,228,232,.1)}
+.tl{font-size:12px;color:var(--text3);padding-top:48px;position:relative}.tl span{position:absolute;right:12px;transform:translateY(-8px)}
+.ev{position:absolute;left:8px;right:8px;border-radius:22px;padding:10px 14px;font-size:13px;font-weight:600;background:linear-gradient(135deg,rgba(185,228,232,.28),rgba(185,228,232,.1));box-shadow:inset 0 0 0 1px var(--gbd),inset 0 1.5px 0 rgba(255,255,255,.35);overflow:hidden}
+.ev small{display:block;font-weight:500;color:var(--text2);font-size:12px}
+.ev.sel{background:linear-gradient(135deg,var(--teal),#1b97aa);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),0 14px 30px -10px var(--teal);color:#fff}.ev.sel small{color:rgba(255,255,255,.85)}
+.ev.hold{background:transparent;border:1.5px dashed var(--aqua);box-shadow:none}
+.ev.blk{background:repeating-linear-gradient(135deg,rgba(185,228,232,.16) 0 10px,rgba(185,228,232,.04) 10px 20px);color:var(--text2)}
+.buf{position:absolute;left:8px;right:8px;border-radius:0 0 22px 22px;background:rgba(185,228,232,.08);border:1px dashed var(--gbd);border-top:0}
+.drawer{width:352px;flex:none;padding:26px;display:flex;flex-direction:column;gap:16px}
+.dh{display:flex;justify-content:space-between;align-items:center}
+.serif{font-family:var(--serif);font-weight:400;letter-spacing:var(--ls-display)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--gbd);font-size:14px}.row span:first-child{color:var(--text2)}.row b{font-weight:600;text-align:right}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:var(--r-pill);background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd);font-size:12px;font-weight:700;letter-spacing:var(--ls-small)}
+.err{color:var(--err);box-shadow:inset 0 0 0 1px var(--err);background:rgba(255,138,122,.1)}
+.tab{position:absolute;right:0;top:50%;width:26px;height:84px;margin-top:-42px;border-radius:16px 0 0 16px;display:grid;place-items:center}
+.big{font:400 128px/1 var(--serif);letter-spacing:var(--ls-display)}
+.card{padding:28px;border-radius:var(--r-xl)}
+.k{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:var(--ls-label);color:var(--text3)}
+.fld{height:50px;border-radius:var(--r-pill);padding:0 20px;display:flex;align-items:center;justify-content:space-between;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd);font-weight:500;margin:8px 0 16px}
+.slot{height:46px;border-radius:var(--r-pill);display:grid;place-items:center;font-weight:600;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd);margin-bottom:10px}.slot.on{background:var(--accent);color:var(--onaccent)}.slot.x{opacity:.4;text-decoration:line-through}
+.day{height:52px;border-radius:20px;display:grid;place-items:center;font-weight:600;background:var(--chip)}.day.on{background:var(--accent);color:var(--onaccent)}.day.x{opacity:.35}
+.sw{height:120px;border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;justify-content:flex-end;font-weight:700}
+.tt{position:absolute;z-index:9;padding:9px 14px;border-radius:16px;font-size:12.5px;font-weight:600;line-height:1.35;background:var(--text);color:var(--bg);box-shadow:0 14px 30px -10px rgba(0,0,0,.6);max-width:230px;letter-spacing:var(--ls-small)}
+.tt::after{content:"";position:absolute;width:10px;height:10px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.tt.r::after{left:-4px;top:50%;margin-top:-5px}.tt.l::after{right:-4px;top:50%;margin-top:-5px}.tt.b::after{top:-4px;left:50%;margin-left:-5px}
+.cell{height:56px;border-radius:14px}
+</style>
+<svg width=0 height=0 style="position:absolute"><defs>
+<symbol id=cal viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><rect x=3 y=5 width=18 height=16 rx=5 /><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+<symbol id=box viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><rect x=3 y=3 width=7.5 height=7.5 rx=3 /><rect x=13.5 y=3 width=7.5 height=7.5 rx=3 /><rect x=3 y=13.5 width=7.5 height=7.5 rx=3 /><rect x=13.5 y=13.5 width=7.5 height=7.5 rx=3 /></symbol>
+<symbol id=scis viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><circle cx=6 cy=6 r=3 /><circle cx=6 cy=18 r=3 /><path d="M8.5 8l11 9M8.5 16l11-9"/></symbol>
+<symbol id=bolt viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id=chart viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id=shield viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+<symbol id=gear viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+<symbol id=pl viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><rect x=3 y=4 width=18 height=16 rx=5 /><path d="M9 4v16"/></symbol>
+<symbol id=pr viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><rect x=3 y=4 width=18 height=16 rx=5 /><path d="M15 4v16"/></symbol>
+<symbol id=chev viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id=chr viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id=chl viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id=x viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</defs></svg>
+
+<!-- 1 CALENDAR -->
+<div class=f id=a><div class=shell>
+<aside class="side glass"><div class=brand><div class=mark><svg width=20 height=20 viewBox="0 0 24 24" fill=none stroke="#071B2B" stroke-width=2.4 stroke-linecap=round><path d="M2 14c3-5 6-5 10 0s7 5 10 0"/></svg></div><span>Brand</span></div>
+<div class=lbl>Operate</div>
+<div class="nav on"><svg><use href=#cal /></svg><span>Calendar</span></div><div class=nav><svg><use href=#box /></svg><span>Resources</span></div><div class=nav><svg><use href=#scis /></svg><span>Services</span></div>
+<div class=lbl>Manage</div>
+<div class=nav><svg><use href=#chart /></svg><span>Reports</span></div><div class=nav><svg><use href=#shield /></svg><span>Audit log</span></div>
+<div class=spacer></div><div class=nav><svg><use href=#gear /></svg><span>Settings</span></div>
+<div class=collapse><svg width=20 height=20><use href=#pl /></svg><span>Collapse sidebar</span></div><div class=grip></div></aside>
+<div class=main>
+<div class="top glass"><div class=ibtn><svg><use href=#pl /></svg></div>
+<div class=crumbs>Acme Barbers <i>/</i> Calendar <i>/</i> <b>Week of 7 Dec</b></div><div class=spacer></div>
+<div class=pill>Europe/London</div>
+<div class=avatar><div class=av>SS</div><svg width=18 height=18><use href=#chev /></svg></div></div>
+<div class=body><div class="panel glass">
+<div style="display:flex;gap:12px;align-items:center"><div class=ibtn><svg><use href=#chl /></svg></div><div class=ibtn><svg><use href=#chr /></svg></div><div class=pill>Today</div><div class=seg><span>Day</span><span class=on>Week</span><span>Month</span></div><div class=spacer style="flex:1"></div><div class="btn">New booking</div></div>
+<div class=cal>
+<div class=tl><span style="top:48px">09:00</span><span style="top:108px">10:00</span><span style="top:168px">11:00</span><span style="top:228px">12:00</span><span style="top:288px">13:00</span><span style="top:348px">14:00</span><span style="top:408px">15:00</span><span style="top:468px">16:00</span></div>
+<div class=hc><div class=hh>Barber 1</div><div class=ev style="top:78px;height:50px">Fade<small>A. Khan · 09:30</small></div><div class="ev sel" style="top:158px;height:64px">Cut + beard<small>J. Lee · 11:00</small></div><div class=buf style="top:222px;height:16px"></div><div class="ev hold" style="top:318px;height:50px">Held · 09:48<small>M. Ortiz</small></div></div>
+<div class=hc><div class=hh>Barber 2</div><div class=ev style="top:108px;height:50px">Trim<small>S. Rao · 10:00</small></div><div class="ev blk" style="top:228px;height:180px">Time off</div></div>
+<div class=hc><div class=hh>Chair A · pool</div><div class=ev style="top:88px;height:50px">Fade<small>T. Wu · 09:40</small></div><div class=ev style="top:298px;height:60px">Trim<small>K. Osei · 13:10</small></div></div>
+<div class=hc><div class=hh>Room 1</div><div class="ev blk" style="top:58px;height:240px">Maintenance</div></div>
+</div></div>
+<aside class="drawer glass" style="position:relative"><div class=dh><span class=k>Booking · BK-48213</span><div class=ibtn style="width:38px;height:38px"><svg><use href=#x /></svg></div></div>
+<div class="serif" style="font-size:44px;line-height:1">Cut + beard</div>
+<div><span class=chip>● Confirmed</span></div>
+<div><div class=row><span>Customer</span><b>J. Lee</b></div><div class=row><span>Barber 1 · London</span><b>11:00 – 11:45</b></div><div class=row><span>Customer zone · New York</span><b>06:00 – 06:45</b></div><div class=row><span>Cleanup buffer</span><b>+10 min</b></div><div class=row><span>Audit chain</span><b>✓ verified</b></div></div>
+<div class=spacer></div><div class="btn">Reschedule</div><div class="btn g">Cancel booking</div></aside>
+</div></div></div>
+<div class="tt r" style="left:304px;top:410px">Drag to resize · double-click to reset</div>
+<div class="tt r" style="left:560px;top:408px">10 min cleanup buffer. Nobody can book this time.</div>
+<div class="tt b" style="left:392px;top:574px">Held until 09:58. Auto-releases if not confirmed.</div>
+<div class="tt l" style="left:1000px;top:476px">Each audit entry is hash-chained to the one before it.</div>
+<div class="tt b" style="left:1262px;top:92px">Account &amp; sign out</div></div>
+
+
+
+<!-- 2 REPORTS, collapsed sidebar, drawer closed -->
+<div class=f id=b><div class=shell>
+<aside class="side glass col" style="--sw:96px"><div class=brand><div class=mark><svg width=20 height=20 viewBox="0 0 24 24" fill=none stroke="#071B2B" stroke-width=2.4 stroke-linecap=round><path d="M2 14c3-5 6-5 10 0s7 5 10 0"/></svg></div><span>Brand</span></div>
+<div class=nav><svg><use href=#cal /></svg><span>Calendar</span></div><div class=nav><svg><use href=#box /></svg><span>Resources</span></div><div class=nav><svg><use href=#scis /></svg><span>Services</span></div>
+<div class="nav on" style="margin-top:14px"><svg><use href=#chart /></svg><span>Reports</span></div><div class=nav><svg><use href=#shield /></svg><span>Audit log</span></div>
+<div class=spacer></div><div class=nav><svg><use href=#gear /></svg><span>Settings</span></div><div class=collapse><svg width=20 height=20><use href=#pr /></svg></div><div class=grip></div></aside>
+<div class=main>
+<div class="top glass"><div class=ibtn><svg><use href=#pr /></svg></div><div class=crumbs>Acme Barbers <i>/</i> Reports <i>/</i> <b>Utilisation</b></div><div class=spacer></div><div class=pill>Europe/London</div>
+<div class=avatar><div class=av>SS</div><svg width=18 height=18><use href=#chev /></svg></div></div>
+<div class=body style="position:relative"><div style="flex:1;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:16px">
+<div class="glass card" style="flex:1"><div class=k>Utilisation</div><div class=big style="font-size:88px;margin-top:10px">71<span style="font-size:44px;color:var(--text2)">%</span></div><div style="color:var(--text2)">of bookable hours, last 12 weeks</div></div>
+<div class="glass card" style="flex:1"><div class=k>Bookings</div><div class=big style="font-size:88px;margin-top:10px">18,420</div><div style="color:var(--text2)">confirmed and completed</div></div>
+<div class="glass card" style="flex:1"><div class=k>No-show rate</div><div class=big style="font-size:88px;margin-top:10px;color:var(--aqua)">3.2<span style="font-size:44px;color:var(--text2)">%</span></div><div style="color:var(--text2)">down 0.6 pts on last quarter</div></div></div>
+<div class="glass card" style="flex:1;display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px"><b style="font-size:20px;letter-spacing:var(--ls-head)">Booked share by resource and week</b><div class=seg><span>4 weeks</span><span class=on>12 weeks</span><span>Year</span></div></div>
+<div style="display:grid;grid-template-columns:90px repeat(12,1fr);gap:8px;align-items:center"><div></div><div class=k style="text-align:center">W37</div><div class=k style="text-align:center">W38</div><div class=k style="text-align:center">W39</div><div class=k style="text-align:center">W40</div><div class=k style="text-align:center">W41</div><div class=k style="text-align:center">W42</div><div class=k style="text-align:center">W43</div><div class=k style="text-align:center">W44</div><div class=k style="text-align:center">W45</div><div class=k style="text-align:center">W46</div><div class=k style="text-align:center">W47</div><div class=k style="text-align:center">W48</div><div style="font-size:13px;color:var(--text2);align-self:center">Barber 1</div><div class=cell style="background:rgba(22,125,141,0.32);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.22)"></div><div class=cell style="background:rgba(22,125,141,0.52);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div class=cell style="background:rgba(22,125,141,0.29);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.21)"></div><div class=cell style="background:rgba(22,125,141,0.48);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.26)"></div><div class=cell style="background:rgba(22,125,141,0.41);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.24)"></div><div class=cell style="background:rgba(22,125,141,0.29);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.21)"></div><div class=cell style="background:rgba(22,125,141,0.46);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.26)"></div><div class=cell style="background:rgba(22,125,141,0.28);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.20)"></div><div class=cell style="background:rgba(22,125,141,0.44);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.25)"></div><div class=cell style="background:rgba(22,125,141,0.29);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.21)"></div><div class=cell style="background:rgba(22,125,141,0.30);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.21)"></div><div class=cell style="background:rgba(22,125,141,0.43);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.25)"></div><div style="font-size:13px;color:var(--text2);align-self:center">Barber 2</div><div class=cell style="background:rgba(22,125,141,0.56);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.29)"></div><div class=cell style="background:rgba(22,125,141,0.60);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.76);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.35)"></div><div class=cell style="background:rgba(22,125,141,0.89);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.39)"></div><div class=cell style="background:rgba(22,125,141,0.74);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.34)"></div><div class=cell style="background:rgba(22,125,141,0.67);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.32)"></div><div class=cell style="background:rgba(22,125,141,0.90);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.39)"></div><div class=cell style="background:rgba(22,125,141,0.53);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div class=cell style="background:rgba(22,125,141,0.86);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.38)"></div><div class=cell style="background:rgba(22,125,141,0.63);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.31)"></div><div class=cell style="background:rgba(22,125,141,0.57);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.29)"></div><div class=cell style="background:rgba(22,125,141,0.56);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.29)"></div><div style="font-size:13px;color:var(--text2);align-self:center">Barber 3</div><div class=cell style="background:rgba(22,125,141,0.58);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.29)"></div><div class=cell style="background:rgba(22,125,141,0.33);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.22)"></div><div class=cell style="background:rgba(22,125,141,0.49);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.27)"></div><div class=cell style="background:rgba(22,125,141,0.51);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.27)"></div><div class=cell style="background:rgba(22,125,141,0.40);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.24)"></div><div class=cell style="background:rgba(22,125,141,0.47);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.26)"></div><div class=cell style="background:rgba(22,125,141,0.28);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.20)"></div><div class=cell style="background:rgba(22,125,141,0.28);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.20)"></div><div class=cell style="background:rgba(22,125,141,0.34);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.22)"></div><div class=cell style="background:rgba(22,125,141,0.53);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div class=cell style="background:rgba(22,125,141,0.43);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.25)"></div><div class=cell style="background:rgba(22,125,141,0.38);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.23)"></div><div style="font-size:13px;color:var(--text2);align-self:center">Chair A</div><div class=cell style="background:rgba(22,125,141,0.57);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.29)"></div><div class=cell style="background:rgba(22,125,141,0.51);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.27)"></div><div class=cell style="background:rgba(22,125,141,0.71);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.33)"></div><div class=cell style="background:rgba(22,125,141,0.67);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.32)"></div><div class=cell style="background:rgba(22,125,141,0.49);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.27)"></div><div class=cell style="background:rgba(22,125,141,0.62);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.31)"></div><div class=cell style="background:rgba(22,125,141,0.60);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.74);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.34)"></div><div class=cell style="background:rgba(22,125,141,0.68);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.33)"></div><div class=cell style="background:rgba(22,125,141,0.51);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.27)"></div><div class=cell style="background:rgba(22,125,141,0.78);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.36)"></div><div class=cell style="background:rgba(22,125,141,0.44);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.25)"></div><div style="font-size:13px;color:var(--text2);align-self:center">Chair B</div><div class=cell style="background:rgba(22,125,141,0.61);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.37);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.23)"></div><div class=cell style="background:rgba(22,125,141,0.50);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.27)"></div><div class=cell style="background:rgba(22,125,141,0.32);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.22)"></div><div class=cell style="background:rgba(22,125,141,0.58);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.29)"></div><div class=cell style="background:rgba(22,125,141,0.61);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.54);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div class=cell style="background:rgba(22,125,141,0.66);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.32)"></div><div class=cell style="background:rgba(22,125,141,0.43);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.25)"></div><div class=cell style="background:rgba(22,125,141,0.59);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.55);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div class=cell style="background:rgba(22,125,141,0.54);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div style="font-size:13px;color:var(--text2);align-self:center">Room 1</div><div class=cell style="background:rgba(22,125,141,0.66);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.32)"></div><div class=cell style="background:rgba(22,125,141,0.71);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.33)"></div><div class=cell style="background:rgba(22,125,141,0.52);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.28)"></div><div class=cell style="background:rgba(22,125,141,0.59);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.35);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.23)"></div><div class=cell style="background:rgba(22,125,141,0.61);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.59);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div><div class=cell style="background:rgba(22,125,141,0.73);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.34)"></div><div class=cell style="background:rgba(22,125,141,0.66);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.32)"></div><div class=cell style="background:rgba(22,125,141,0.44);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.25)"></div><div class=cell style="background:rgba(22,125,141,0.48);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.26)"></div><div class=cell style="background:rgba(22,125,141,0.60);box-shadow:inset 0 0 0 1px rgba(185,228,232,0.30)"></div></div>
+<div style="display:flex;gap:10px;align-items:center;margin-top:auto;color:var(--text2);font-size:12.5px">Less <span style="width:120px;height:10px;border-radius:99px;background:linear-gradient(90deg,rgba(22,125,141,.12),rgba(22,125,141,1))"></span> More</div></div>
+</div>
+<div class="tab glass"><svg width=18 height=18><use href=#chl /></svg></div></div></div></div>
+<div class="tt r" style="left:122px;top:296px">Reports</div>
+<div class="tt r" style="left:122px;top:796px">Expand sidebar</div>
+<div class="tt b" style="left:884px;top:522px">Barber 2 · Week 44<br>82% of hours booked</div>
+<div class="tt l" style="left:1130px;top:700px;display:none"></div>
+<div style="position:absolute;left:130px;bottom:6px;z-index:3;font-size:11px;color:var(--text3)">Placeholder data for illustration</div></div>
+
+<!-- 3 PUBLIC BOOKING, light -->
+<div class="f light" id=c><div class=shell style="justify-content:center;align-items:center"><div class="glass" style="width:1180px;padding:36px;display:grid;grid-template-columns:300px 1fr 250px;gap:36px;border-radius:48px">
+<div><div class=brand style="padding:0 0 28px"><div class=mark><svg width=20 height=20 viewBox="0 0 24 24" fill=none stroke="#071B2B" stroke-width=2.4 stroke-linecap=round><path d="M2 14c3-5 6-5 10 0s7 5 10 0"/></svg></div>Acme Barbers</div>
+<div class=serif style="font-size:48px;line-height:1">Cut + beard</div><div style="color:var(--text2);margin:10px 0 28px">45 min · £32</div><div class=k>Barber</div><div class=fld>Any available <svg width=18 height=18><use href=#chev /></svg></div><div class=k>Your timezone</div><div class=fld>America/New_York <svg width=18 height=18><use href=#chev /></svg></div><div style="font-size:12.5px;color:var(--text2)">Shop timezone: Europe/London</div></div>
+<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><span class=serif style="font-size:34px">December 2026</span><span style="display:flex;gap:8px"><div class=ibtn><svg><use href=#chl /></svg></div><div class=ibtn><svg><use href=#chr /></svg></div></span></div>
+<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center"><span class=k>Mon</span><span class=k>Tue</span><span class=k>Wed</span><span class=k>Thu</span><span class=k>Fri</span><span class=k>Sat</span><span class=k>Sun</span>
+<div class=day>1</div><div class=day>2</div><div class=day>3</div><div class=day>4</div><div class=day>5</div><div class="day x">6</div><div class="day x">7</div><div class=day>8</div><div class="day on">9</div><div class=day>10</div><div class=day>11</div><div class=day>12</div><div class="day x">13</div><div class="day x">14</div><div class=day>15</div><div class=day>16</div><div class=day>17</div><div class=day>18</div><div class=day>19</div><div class="day x">20</div><div class="day x">21</div></div></div>
+<div><div style="font-weight:700;letter-spacing:var(--ls-head);font-size:18px">Wed 9 Dec</div><div style="font-size:12.5px;color:var(--text2);margin-bottom:14px">Times in New York</div><div class=slot>04:00</div><div class="slot on">04:45</div><div class="slot x">05:30</div><div class=slot>06:15</div><div class=slot>07:00</div><div class=slot>07:45</div><div class=btn style="width:100%;margin-top:8px">Hold slot for 10 min</div></div>
+</div></div></div>
+
+<!-- 5 EVIDENCE REPORT (generated by npm run prove, not part of the app) -->
+<div class=f id=e><div class=shell style="flex-direction:column;gap:16px">
+<div class="top glass"><div class=crumbs>Evidence <i>/</i> 2026-12-01 <i>/</i> <b>Proof report</b></div><div class=spacer></div><div class=pill>Generated by <b style="color:var(--text);margin-left:4px">npm run prove</b></div><div class=pill>commit a1b2c3d</div><div class=pill>i7-6500U · 2 cores · 7.9 GB</div></div>
+<div style="display:flex;gap:16px">
+<div class="glass card" style="flex:1"><div style="display:flex;justify-content:space-between"><b style="font-size:20px;letter-spacing:var(--ls-head)">Naive path</b><span class=k style="align-self:center">SELECT then INSERT</span></div><div style="display:flex;align-items:flex-end;gap:20px"><div class=big style="color:var(--err)">37</div><div style="padding-bottom:14px;color:var(--text2)">bookings for one slot<br><span class="chip err" style="margin-top:8px">⚠ 36 double-bookings</span></div></div></div>
+<div class="glass card" style="flex:1"><div style="display:flex;justify-content:space-between"><b style="font-size:20px;letter-spacing:var(--ls-head)">Correct path</b><span class=k style="align-self:center">Database exclusion constraint</span></div><div style="display:flex;align-items:flex-end;gap:20px"><div class=big style="color:var(--aqua)">1</div><div style="padding-bottom:14px;color:var(--text2)">booking for one slot<br><span class=chip style="margin-top:8px">✓ 0 double-bookings · 499 × 409</span></div></div></div></div>
+<div class="glass card" style="flex:1;padding:12px 28px"><div class=k style="padding:12px 0">500 concurrent requests · DB pool 20 · every check below is reproducible</div>
+<div class=row style="align-items:center;padding:19px 0"><b style="text-align:left;width:260px">Time correctness</b><span style="flex:1">DST in 6 zones incl. Asia/Kolkata and a southern-hemisphere zone</span><span class=chip>✓ 0 incorrect slots</span></div>
+<div class=row style="align-items:center;padding:19px 0"><b style="text-align:left;width:260px">Availability at volume</b><span style="flex:1">12-month query over the seeded dataset</span><span class=chip>✓ p95 38 ms</span></div>
+<div class=row style="align-items:center;padding:19px 0"><b style="text-align:left;width:260px">Access control</b><span style="flex:1">Every role × every endpoint, deny by default</span><span class=chip>✓ matrix passes</span></div>
+<div class=row style="align-items:center;padding:19px 0"><b style="text-align:left;width:260px">Audit-chain integrity</b><span style="flex:1">Mutated row detected and located</span><span class=chip>✓ break found at #1,204</span></div>
+<div class=row style="align-items:center;padding:19px 0"><b style="text-align:left;width:260px">Erasure</b><span style="flex:1">Erased subject unreadable after restore</span><span class=chip>✓ pass</span></div></div>
+<div class="glass card" style="padding:22px 28px;border-radius:var(--r-lg)"><div class=k style="margin-bottom:12px">Raw evidence files · docs/evidence/2026-12-01/</div><div style="display:flex;gap:10px;flex-wrap:wrap"><span class=pill>concurrency.json</span><span class=pill>dst-cases.json</span><span class=pill>authz-matrix.json</span><span class=pill>audit-chain.json</span><span class=pill>explain-availability.txt</span><span class=pill>sbom.json</span><span class=pill>index.html</span></div></div>
+</div><div style="position:absolute;left:30px;bottom:6px;z-index:3;font-size:11px;color:var(--text3)">Placeholder numbers for illustration</div></div>
+
+<!-- 4 THEME SPEC -->
+<div class=f id=d><div class=shell style="flex-direction:column;gap:16px">
+<div class="glass" style="padding:22px 32px;border-radius:var(--r-pill);display:flex;align-items:center;gap:14px"><div class=crumbs>Brand <i>/</i> Design system <i>/</i> <b>Theme</b></div></div>
+<div style="display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px;flex:1;min-height:0">
+<div class="glass card" style="display:flex;flex-direction:column;gap:14px"><div class=k>Palette · exactly four colours + one status</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<div class=sw style="background:#071B2B;box-shadow:inset 0 0 0 1px var(--gbd)">#071B2B<span style="font-weight:500;color:var(--text2);font-size:12px">Base · dark bg · text on light</span></div>
+<div class=sw style="background:#167D8D;color:#fff">#167D8D<span style="font-weight:500;font-size:12px">Accent · selection · charts</span></div>
+<div class=sw style="background:#B9E4E8;color:#071B2B">#B9E4E8<span style="font-weight:500;font-size:12px">Primary button · highlights</span></div>
+<div class=sw style="background:#EEEEEE;color:#071B2B">#EEEEEE<span style="font-weight:500;font-size:12px">Light bg · text on dark</span></div></div>
+<div style="display:flex;gap:10px;align-items:center"><div style="width:44px;height:44px;border-radius:16px;background:#FF8A7A"></div><div style="font-size:13px;color:var(--text2)"><b style="color:var(--text)">#FF8A7A</b> · conflict / error only. Not in your four. Needed so 409 and double-booking read as danger. Light mode: #B3382C.</div></div>
+<div class=k style="margin-top:6px">Contrast (WCAG)</div>
+<div style="font-size:13px;line-height:1.9;color:var(--text2)">Aqua on navy <b style="color:var(--text)">12.8 : 1</b> · Grey on navy <b style="color:var(--text)">15.1 : 1</b><br>Navy on grey <b style="color:var(--text)">15.1 : 1</b> · Navy on aqua <b style="color:var(--text)">12.8 : 1</b><br>Teal on navy <b style="color:var(--err)">3.6 : 1</b> · Teal on grey <b style="color:var(--err)">4.2 : 1</b> — never body text<br>Teal fills carry white text (4.8 : 1) only at bold/large sizes.</div></div>
+<div class="glass card" style="display:flex;flex-direction:column;gap:12px"><div class=k>Type · Satoshi + Instrument Serif</div>
+<div class=serif style="font-size:64px;line-height:1">Display 64</div><div class=serif style="font-size:40px;line-height:1">Numerals &amp; titles 40</div>
+<div style="font-size:20px;font-weight:700;letter-spacing:var(--ls-head)">Heading 20 · Satoshi Bold</div><div>Body 15 · Satoshi Regular, tabular figures 11:00 – 11:45</div><div style="font-size:13px;color:var(--text2)">Small 13 · Satoshi Medium</div><div class=k>Label 11 · uppercase</div>
+<div class=k style="margin-top:8px">Letter-spacing tokens</div><div style="font-size:13px;line-height:1.9;color:var(--text2)">display −0.025em · heading −0.015em<br>body 0 · small +0.01em · label +0.09em<br>No monospace anywhere: numbers use tabular-nums.</div></div>
+<div class="glass card" style="display:flex;flex-direction:column;gap:12px"><div class=k>Shape · glass · motion</div>
+<div style="display:flex;gap:10px;align-items:flex-end"><div style="width:56px;height:56px;border-radius:16px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd)"></div><div style="width:56px;height:56px;border-radius:24px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd)"></div><div style="width:56px;height:56px;border-radius:32px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd)"></div><div style="width:56px;height:56px;border-radius:40px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd)"></div><div style="width:92px;height:56px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--gbd)"></div></div>
+<div style="font-size:13px;color:var(--text2)">Radius 16 · 24 · 32 · 40 · pill. Panels 40, controls pill.</div>
+<div class=k style="margin-top:6px">Liquid glass recipe</div><div style="font-size:13px;line-height:1.8;color:var(--text2)">blur 28px · saturate 170%<br>diagonal white→clear fill<br>1px aqua hairline border<br>inset top highlight (gloss)<br>118° specular sheen, top-left<br>soft drop shadow</div>
+<div class=k style="margin-top:6px">Background</div><div style="font-size:13px;color:var(--text2)">Fine 1px sine-wave contour lines, small amplitude, over a soft teal glow. Waves only, never blobs. Static; reduced-motion safe.</div></div>
+</div></div></div>
+
+<script>
+function lines(stroke,op,base,n,gap,amp,len,ph){let o='';for(let k=0;k<n;k++){const y0=base+k*gap,a=amp*(1+k*.04),p=ph+k*.35;let d='';for(let x=0;x<=1440;x+=8){const y=y0+a*Math.sin(x/len*6.2832+p)+a*.35*Math.sin(x/(len*.43)*6.2832+p*1.7);d+=(x?'L':'M')+x+' '+y.toFixed(1)}
+o+=`<path d="${d}" fill=none stroke="${stroke}" stroke-opacity="${(op*(0.45+0.55*k/(n-1))).toFixed(3)}" stroke-width="1" vector-effect="non-scaling-stroke"/>`}return o}
+const dark=`<defs><radialGradient id=gl cx=.15 cy=0 r=1><stop offset=0 stop-color="#B9E4E8" stop-opacity=".16"/><stop offset=1 stop-color="#B9E4E8" stop-opacity="0"/></radialGradient><linearGradient id=gb x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#167D8D" stop-opacity="0"/><stop offset=1 stop-color="#167D8D" stop-opacity=".32"/></linearGradient></defs>
+<rect width=1440 height=880 fill="url(#gl)"/><rect y=380 width=1440 height=500 fill="url(#gb)"/>`+lines('#B9E4E8',.85,250,34,19,12,260,0);
+const light=`<defs><linearGradient id=lb x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#B9E4E8" stop-opacity="0"/><stop offset=1 stop-color="#B9E4E8" stop-opacity=".75"/></linearGradient></defs><rect y=380 width=1440 height=500 fill="url(#lb)"/>`+lines('#167D8D',.8,250,34,19,12,260,1);
+document.querySelectorAll('.f').forEach(f=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','waves');s.setAttribute('viewBox','0 0 1440 880');s.setAttribute('preserveAspectRatio','none');s.innerHTML=f.classList.contains('light')?light:dark;f.prepend(s)});
+</script>

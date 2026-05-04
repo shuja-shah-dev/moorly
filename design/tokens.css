@@ -1,0 +1,16 @@
+/* Theme tokens. Satoshi must be self-hosted: download from fontshare.com (free licence) into /fonts */
+:root{
+  --navy:#071B2B; --teal:#167D8D; --aqua:#B9E4E8; --grey:#EEEEEE;
+  --coral:#FF8A7A; /* status only (conflict/error). Not in the original four. Light mode: #B3382C */
+  --sans:"Satoshi",system-ui,sans-serif; --serif:"Instrument Serif",serif;
+  --r-sm:16px; --r-md:24px; --r-lg:32px; --r-xl:40px; --r-pill:999px;
+  --ls-display:-.025em; --ls-head:-.015em; --ls-body:0; --ls-small:.01em; --ls-label:.09em;
+  --bg:var(--navy); --text:var(--grey); --text2:rgba(238,238,238,.66); --text3:rgba(238,238,238,.42);
+  --gbd:rgba(185,228,232,.24); --gtint:rgba(185,228,232,.07); --chip:rgba(185,228,232,.12);
+  --accent:var(--aqua); --onaccent:var(--navy); --err:var(--coral);
+}
+.light{--bg:var(--grey); --text:var(--navy); --text2:rgba(7,27,43,.68); --text3:rgba(7,27,43,.45);
+  --gbd:rgba(255,255,255,.8); --gtint:rgba(255,255,255,.42); --chip:rgba(22,125,141,.12);
+  --accent:var(--navy); --onaccent:var(--grey); --err:#B3382C}
+/* Liquid glass: blur(28px) saturate(170%), diagonal white->clear fill, 1px aqua hairline,
+   inset top highlight, 118deg specular sheen top-left. No monospace: use tabular-nums. */
