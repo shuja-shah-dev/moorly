@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: moorly
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moorly_dev_only}
+      POSTGRES_DB: moorly
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "moorly"]
+      interval: 3s
+      retries: 20
+
+  # Browse tables in the browser: docker compose --profile tools up -d
+  adminer:
+    image: adminer:4
+    profiles: [tools]
+    ports: ["127.0.0.1:8081:8080"]
+    environment: { ADMINER_DEFAULT_SERVER: db }
+    mem_limit: 64m
+    depends_on: { db: { condition: service_healthy } }
+
+volumes:
+  db-data:
