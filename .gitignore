@@ -4,3 +4,4 @@ node_modules/
 .remember/
 CLAUDE.md
 *.stackdump
+.next/

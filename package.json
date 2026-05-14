@@ -4,11 +4,18 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
+    "dev": "next dev -p 3000",
     "test": "node --test test/"
   },
   "dependencies": {
-    "pg": "^8.13.1"
+    "@node-rs/argon2": "^2.2.2",
+    "next": "^15.5.29",
+    "pg": "^8.13.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

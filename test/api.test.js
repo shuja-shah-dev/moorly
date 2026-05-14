@@ -1,0 +1,139 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import { makeDb, PASSWORD } from './helpers.js';
+
+const N = Number(process.env.RACE_N ?? 50);
+let db, H, route, POLICY, env, verifyAudit, tokens, resourceId, ipN = 0;
+
+before(async () => {
+  db = await makeDb('moorly_test_api');
+  process.env.DATABASE_URL = db.appUrl; // the app runs as the least-privilege role
+  process.env.AUDIT_HMAC_KEY = 'test-only-key-0123456789abcdef0123456789';
+  process.env.DB_POOL_MAX = '10';
+  ({ H, route, POLICY } = await import('../src/api/handlers.js'));
+  ({ env } = await import('../src/lib/env.js'));
+  ({ verifyAudit } = await import('../src/lib/audit.js'));
+  tokens = {};
+  for (const role of ['admin', 'staff', 'viewer'])
+    tokens[role] = (await (await call('auth.login', { body: { email: `${role}@test.local`, password: PASSWORD } })).json()).token;
+  resourceId = (await (await call('resources.create', { as: 'admin', body: { name: 'Chair 1', tz: 'Europe/Berlin', bufferMinutes: 15 } })).json()).id;
+});
+after(async () => { await db?.owner.end(); await (await import('../src/lib/db.js')).getPool().end(); });
+
+// Calls a handler with a real Request. Each call gets its own IP so the login rate limit stays out of the way.
+function call(key, { as, token, body, params, query = '', headers = {} } = {}) {
+  const h = { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.${++ipN % 250}`, ...headers };
+  if (as || token) h.authorization = `Bearer ${token ?? tokens[as]}`;
+  const req = new Request(`http://localhost/api/x${query}`, { method: 'POST', headers: h, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+  return H[key](req, { params: Promise.resolve(params ?? {}) });
+}
+const slot = (h, len = 1) => ({ startsAt: `2026-06-01T${String(h).padStart(2, '0')}:00:00Z`, endsAt: `2026-06-01T${String(h + len).padStart(2, '0')}:00:00Z` });
+const book = (as, extra = {}, headers) => call('bookings.create', { as, body: { resourceId, ...slot(9), ...extra }, headers });
+
+test('authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)', async () => {
+  const ALLOW = { // written out by hand on purpose; a new route has to be added here
+    'resources.list': 'vsa', 'resources.create': 'a', 'bookings.list': 'vsa', 'bookings.create': 'sa',
+    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'audit.verify': 'a',
+  };
+  assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login'].sort());
+  assert.deepEqual(Object.keys(POLICY).sort(), Object.keys(H).sort());
+  let cells = 0;
+  for (const [key, who] of Object.entries(ALLOW)) {
+    for (const [letter, role] of [['n', null], ['v', 'viewer'], ['s', 'staff'], ['a', 'admin']]) {
+      const res = await call(key, { as: role, params: { id: '0' }, query: `?resourceId=${resourceId}`, body: {} });
+      const expected = who.includes(letter) ? 'allowed' : role ? 403 : 401;
+      if (expected === 'allowed') assert.ok(![401, 403].includes(res.status), `${key} as ${letter}: got ${res.status}`);
+      else assert.equal(res.status, expected, `${key} as ${letter}`);
+      cells++;
+    }
+  }
+  console.log(`authz matrix: ${cells} role x endpoint cells checked`);
+  const unlisted = route('not.in.policy', async () => Response.json({ ok: true }));
+  assert.equal((await unlisted(new Request('http://localhost/x', { headers: { authorization: `Bearer ${tokens.admin}` } }))).status, 403);
+});
+
+test('login: bad password, unknown user, lockout after 5 failures, rate limit', async () => {
+  assert.equal((await call('auth.login', { body: { email: 'nobody@test.local', password: 'x' } })).status, 401);
+  await db.owner.query(`INSERT INTO app_user (email, password_hash, role) SELECT 'lock@test.local', password_hash, 'staff' FROM app_user LIMIT 1`);
+  for (let i = 0; i < 5; i++) assert.equal((await call('auth.login', { body: { email: 'lock@test.local', password: 'wrong' } })).status, 401);
+  assert.equal((await call('auth.login', { body: { email: 'lock@test.local', password: PASSWORD } })).status, 423, 'right password is refused while locked');
+  const same = { 'x-forwarded-for': '203.0.113.9' };
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await call('auth.login', { body: { email: 'nobody@test.local', password: 'x' }, headers: same })).status);
+  assert.equal(codes.filter((c) => c === 429).length, 2);
+  assert.equal((await call('bookings.list', { token: 'forged-token', query: `?resourceId=${resourceId}` })).status, 401);
+});
+
+test('booking API: conflict 409, idempotent replay, key reuse, atomic reschedule, cancel frees the slot', async () => {
+  const a = await book('staff', { status: 'confirmed' }, { 'idempotency-key': 'k-1' });
+  assert.equal(a.status, 201);
+  const first = await a.json();
+  assert.equal((await book('staff')).status, 409, 'same slot');
+  const replay = await book('staff', { status: 'confirmed' }, { 'idempotency-key': 'k-1' });
+  assert.equal(replay.status, 200);
+  assert.equal((await replay.json()).id, first.id);
+  assert.equal((await call('bookings.create', { as: 'staff', body: { resourceId, ...slot(14) }, headers: { 'idempotency-key': 'k-1' } })).status, 409, 'key reused for another slot');
+
+  const other = await (await call('bookings.create', { as: 'staff', body: { resourceId, ...slot(12), status: 'confirmed' } })).json();
+  const bad = await call('bookings.reschedule', { as: 'staff', params: { id: other.id }, body: slot(9) });
+  assert.equal(bad.status, 409);
+  const kept = (await (await call('bookings.list', { as: 'viewer', query: `?resourceId=${resourceId}` })).json()).find((b) => b.id === other.id);
+  assert.equal(kept.startsAt, new Date(slot(12).startsAt).toISOString(), 'failed reschedule leaves the old slot');
+  assert.equal((await call('bookings.reschedule', { as: 'staff', params: { id: other.id }, body: slot(16) })).status, 200);
+
+  assert.equal((await call('bookings.cancel', { as: 'staff', params: { id: first.id } })).status, 200);
+  assert.equal((await call('bookings.cancel', { as: 'staff', params: { id: first.id } })).status, 409, 'already cancelled');
+  assert.equal((await book('staff')).status, 201, 'cancelled slot can be booked again');
+});
+
+test('input validation: bad JSON, bad dates, bad timezone', async () => {
+  assert.equal((await call('bookings.create', { as: 'staff', body: '{nope' })).status, 400);
+  assert.equal((await call('bookings.create', { as: 'staff', body: { resourceId, startsAt: 'soon', endsAt: 'later' } })).status, 422);
+  assert.equal((await call('bookings.create', { as: 'staff', body: { resourceId, startsAt: slot(10).endsAt, endsAt: slot(10).startsAt } })).status, 422);
+  assert.equal((await call('resources.create', { as: 'admin', body: { name: 'x', tz: 'Mars/Base' } })).status, 422);
+});
+
+test(`API race: ${N} concurrent requests for one slot -> exactly 1 created, rest 409`, async () => {
+  const rid = (await (await call('resources.create', { as: 'admin', body: { name: 'Race room', tz: 'Asia/Kolkata' } })).json()).id;
+  const res = await Promise.all(Array.from({ length: N }, () =>
+    call('bookings.create', { as: 'staff', body: { resourceId: rid, ...slot(8), status: 'confirmed' } })));
+  const codes = res.map((r) => r.status);
+  console.log(`API race: HTTP requests ${N}, DB pool size ${env().poolMax}, 201 x${codes.filter((c) => c === 201).length}, 409 x${codes.filter((c) => c === 409).length}`);
+  assert.equal(codes.filter((c) => c === 201).length, 1);
+  assert.equal(codes.filter((c) => c === 409).length, N - 1);
+  assert.deepEqual(await verifyAudit(db.owner, rid), { ok: true, rows: 2 }, 'only the winner is in the chain: resource + 1 booking');
+});
+
+test('audit chain: valid, app role cannot rewrite it, tampering names the broken row', async () => {
+  const v = await (await call('audit.verify', { as: 'admin', params: { id: resourceId } })).json();
+  assert.equal(v.ok, true);
+  assert.ok(v.rows >= 6, `expected several rows, got ${v.rows}`);
+
+  const app = new pg.Client(db.appUrl); await app.connect();
+  await assert.rejects(app.query(`UPDATE audit_log SET action = 'x'`), { code: '42501' });
+  await assert.rejects(app.query('DELETE FROM audit_log'), { code: '42501' });
+  await assert.rejects(app.query('DELETE FROM booking'), { code: '42501' });
+  await app.end();
+
+  // Someone with owner access edits row 3: the check names it.
+  await db.owner.query(`UPDATE audit_log SET payload = '{"status":"confirmed","startsAt":"2020-01-01T00:00:00.000Z"}' WHERE resource_id = $1 AND seq = 3`, [resourceId]);
+  const t = await (await call('audit.verify', { as: 'admin', params: { id: resourceId } })).json();
+  console.log(`tamper check: ${JSON.stringify(t)}`);
+  assert.deepEqual([t.ok, t.brokenAtSeq], [false, 3]);
+
+  // Deleting a row is caught too (gap).
+  await db.owner.query('DELETE FROM audit_log WHERE resource_id = $1 AND seq = 2', [resourceId]);
+  const d = await (await call('audit.verify', { as: 'admin', params: { id: resourceId } })).json();
+  assert.deepEqual([d.ok, d.brokenAtSeq, d.reason], [false, 2, 'missing row']);
+});
+
+test('boot fails closed on a missing or weak secret', () => {
+  const keep = { ...process.env };
+  try {
+    process.env.AUDIT_HMAC_KEY = 'short';
+    assert.throws(() => env(), /AUDIT_HMAC_KEY/);
+    delete process.env.DATABASE_URL;
+    assert.throws(() => env(), /DATABASE_URL/);
+  } finally { Object.assign(process.env, keep); }
+});

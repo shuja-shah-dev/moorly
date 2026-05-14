@@ -1,0 +1,4 @@
+// Runs once at server boot: refuse to start with a missing or weak secret.
+export async function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') (await import('./src/lib/env.js')).env();
+}

@@ -1,0 +1,76 @@
+import { AppError, getPool } from '../lib/db.js';
+import { authenticate, login } from '../lib/auth.js';
+import { verifyAudit } from '../lib/audit.js';
+import * as bk from '../lib/booking.js';
+
+// Deny by default: a route must be listed here to run. null = public, otherwise the roles allowed in.
+export const POLICY = {
+  'auth.login': null,
+  'resources.list': ['admin', 'staff', 'viewer'],
+  'resources.create': ['admin'],
+  'bookings.list': ['admin', 'staff', 'viewer'],
+  'bookings.create': ['admin', 'staff'],
+  'bookings.confirm': ['admin', 'staff'],
+  'bookings.cancel': ['admin', 'staff'],
+  'bookings.reschedule': ['admin', 'staff'],
+  'audit.verify': ['admin'],
+};
+
+const json = (status, body, headers = {}) => Response.json(body, { status, headers });
+const body = async (req) => { try { return (await req.json()) ?? {}; } catch { throw new AppError(400, 'bad_json'); } };
+
+export function route(key, fn) {
+  return async (req, ctx) => {
+    try {
+      if (!(key in POLICY)) throw new AppError(403, 'forbidden');
+      let user = null;
+      if (POLICY[key]) {
+        user = await authenticate(req);
+        if (!user) throw new AppError(401, 'unauthenticated');
+        if (!POLICY[key].includes(user.role)) throw new AppError(403, 'forbidden');
+      }
+      return await fn(req, { user, params: (await ctx?.params) ?? {} });
+    } catch (e) {
+      if (e instanceof AppError) return json(e.status, { error: e.code, message: e.message });
+      console.error('unhandled', e.code ?? e.name); // no request data in logs
+      return json(500, { error: 'internal' });
+    }
+  };
+}
+
+// ponytail: in-memory, per process; use a shared store if the app runs on more than one instance.
+const hits = new Map();
+const limited = (ip) => {
+  const now = Date.now(), recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  recent.push(now); hits.set(ip, recent);
+  return recent.length > 10;
+};
+
+export const H = {
+  'auth.login': route('auth.login', async (req) => {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'local';
+    if (limited(ip)) throw new AppError(429, 'rate_limited');
+    const b = await body(req);
+    const s = await login(String(b.email ?? ''), b.password);
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    return json(200, { user: s.user, token: s.token }, {
+      'Set-Cookie': `moorly_session=${s.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${s.maxAge}${secure}` });
+  }),
+  'resources.list': route('resources.list', async () => json(200, await bk.listResources())),
+  'resources.create': route('resources.create', async (req, { user }) => json(201, await bk.createResource(await body(req), user))),
+  'bookings.list': route('bookings.list', async (req) =>
+    json(200, await bk.listBookings(new URL(req.url).searchParams.get('resourceId')))),
+  'bookings.create': route('bookings.create', async (req, { user }) => {
+    const b = await body(req);
+    const r = await bk.createBooking({ ...b, idempotencyKey: req.headers.get('idempotency-key') ?? b.idempotencyKey }, user);
+    return json(r.replayed ? 200 : 201, r);
+  }),
+  'bookings.confirm': route('bookings.confirm', async (_, { user, params }) => json(200, await bk.confirmBooking(params.id, user))),
+  'bookings.cancel': route('bookings.cancel', async (_, { user, params }) => json(200, await bk.cancelBooking(params.id, user))),
+  'bookings.reschedule': route('bookings.reschedule', async (req, { user, params }) =>
+    json(200, await bk.rescheduleBooking(params.id, await body(req), user))),
+  'audit.verify': route('audit.verify', async (_, { params }) => {
+    if (!/^\d+$/.test(params.id)) throw new AppError(404, 'not_found');
+    return json(200, await verifyAudit(getPool(), params.id));
+  }),
+};
