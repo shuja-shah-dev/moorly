@@ -39,17 +39,21 @@ export function route(key, fn) {
 }
 
 // ponytail: in-memory, per process; use a shared store if the app runs on more than one instance.
+// X-Forwarded-For is only believed when TRUST_PROXY=1 (a proxy you run sets it). Otherwise one shared bucket,
+// so rotating the header cannot dodge the limit. Empty buckets are dropped and the map is capped.
 const hits = new Map();
-const limited = (ip) => {
+const limited = (req) => {
+  const ip = process.env.TRUST_PROXY === '1' ? req.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'direct' : 'direct';
   const now = Date.now(), recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
-  recent.push(now); hits.set(ip, recent);
+  recent.push(now);
+  hits.delete(ip); hits.set(ip, recent); // re-insert keeps the oldest keys first
+  if (hits.size > 10_000) hits.delete(hits.keys().next().value);
   return recent.length > 10;
 };
 
 export const H = {
   'auth.login': route('auth.login', async (req) => {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'local';
-    if (limited(ip)) throw new AppError(429, 'rate_limited');
+    if (limited(req)) throw new AppError(429, 'rate_limited');
     const b = await body(req);
     const s = await login(String(b.email ?? ''), b.password);
     const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';

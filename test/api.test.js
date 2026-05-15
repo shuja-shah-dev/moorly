@@ -11,6 +11,7 @@ before(async () => {
   process.env.DATABASE_URL = db.appUrl; // the app runs as the least-privilege role
   process.env.AUDIT_HMAC_KEY = 'test-only-key-0123456789abcdef0123456789';
   process.env.DB_POOL_MAX = '10';
+  process.env.TRUST_PROXY = '1'; // the tests rotate X-Forwarded-For per call; one test checks it is ignored without this
   ({ H, route, POLICY } = await import('../src/api/handlers.js'));
   ({ env } = await import('../src/lib/env.js'));
   ({ verifyAudit } = await import('../src/lib/audit.js'));
@@ -63,6 +64,21 @@ test('login: bad password, unknown user, lockout after 5 failures, rate limit', 
   for (let i = 0; i < 12; i++) codes.push((await call('auth.login', { body: { email: 'nobody@test.local', password: 'x' }, headers: same })).status);
   assert.equal(codes.filter((c) => c === 429).length, 2);
   assert.equal((await call('bookings.list', { token: 'forged-token', query: `?resourceId=${resourceId}` })).status, 401);
+});
+
+test('login limit ignores a spoofed X-Forwarded-For without TRUST_PROXY; an expired lock starts counting from zero', async () => {
+  process.env.TRUST_PROXY = '0';
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await call('auth.login', { body: { email: 'nobody@test.local', password: 'x' } })).status); // call() rotates the header
+  process.env.TRUST_PROXY = '1';
+  assert.equal(codes.filter((c) => c === 429).length, 2, 'rotating the header did not dodge the limit');
+
+  await db.owner.query(`INSERT INTO app_user (email, password_hash, role, failed_logins, locked_until)
+    SELECT 'expired@test.local', password_hash, 'staff', 5, now() - interval '1 minute' FROM app_user LIMIT 1`);
+  assert.equal((await call('auth.login', { body: { email: 'expired@test.local', password: 'wrong' } })).status, 401, 'not locked again by one miss');
+  const { rows: [u] } = await db.owner.query(`SELECT failed_logins, locked_until FROM app_user WHERE email = 'expired@test.local'`);
+  assert.deepEqual([u.failed_logins, u.locked_until], [1, null]);
+  assert.equal((await call('auth.login', { body: { email: 'expired@test.local', password: PASSWORD } })).status, 200);
 });
 
 test('booking API: conflict 409, idempotent replay, key reuse, atomic reschedule, cancel frees the slot', async () => {

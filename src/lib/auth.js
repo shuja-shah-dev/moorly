@@ -14,6 +14,10 @@ export async function login(email, password) {
   const { rows: [u] } = await db.query('SELECT * FROM app_user WHERE email = $1', [email]);
   if (!u) { await verify(await dummy, String(password)).catch(() => {}); throw new AppError(401, 'bad_credentials'); }
   if (u.locked_until && u.locked_until > new Date()) throw new AppError(423, 'locked', 'account locked, try later');
+  if (u.locked_until) { // lock has run out: start counting from zero again
+    await db.query('UPDATE app_user SET failed_logins = 0, locked_until = NULL WHERE id = $1', [u.id]);
+    u.failed_logins = 0;
+  }
   if (!(await verify(u.password_hash, String(password)).catch(() => false))) {
     await db.query(
       `UPDATE app_user SET failed_logins = failed_logins + 1,
