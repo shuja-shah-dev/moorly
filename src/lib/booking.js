@@ -1,6 +1,7 @@
 import { AppError, getPool, withResourceLock } from './db.js';
 import { appendAudit } from './audit.js';
 
+const HOLD_MIN = Number(process.env.HOLD_MINUTES ?? 10);
 const SEL = '*, upper(blocked) AS blocked_until';
 const id = (v) => { if (!/^\d+$/.test(String(v))) throw new AppError(404, 'not_found'); return String(v); };
 const when = (v, name) => {
@@ -45,14 +46,41 @@ export async function listBookings(resourceId) {
   return rows.map(pub);
 }
 
+// A hold that ran out is flipped to 'expired' (and audited) inside the lock, before any write that could collide with it.
+// The availability query is read-only, so it hides stale holds with the same hold_expires_at test instead.
+async function expireHolds(c, rid) {
+  const { rows } = await c.query(
+    `UPDATE booking SET status = 'expired' WHERE resource_id = $1 AND status = 'held' AND hold_expires_at <= now() RETURNING id, starts_at, ends_at`, [rid]);
+  for (const r of rows)
+    await appendAudit(c, { resourceId: rid, action: 'booking.expire', entity: 'booking', entityId: r.id,
+      payload: { status: 'expired', startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString() } });
+}
+
+// Either {startsAt, endsAt} (a slot) or {fromDate, toDate} (whole local days, inclusive): both become one tstzrange.
 export async function createBooking(b, actor) {
-  const rid = id(b.resourceId), { startsAt, endsAt } = span(b);
+  const rid = id(b.resourceId);
+  const wholeDays = b.fromDate != null || b.toDate != null;
+  let startsAt, endsAt;
+  if (wholeDays) {
+    for (const k of ['fromDate', 'toDate'])
+      if (typeof b[k] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b[k]) || Number.isNaN(Date.parse(b[k] + 'T00:00:00Z')))
+        throw new AppError(422, 'invalid', `${k} must be YYYY-MM-DD`);
+    if (b.toDate < b.fromDate) throw new AppError(422, 'invalid', 'toDate must not be before fromDate');
+  } else ({ startsAt, endsAt } = span(b));
   const status = b.status ?? 'held', kind = b.kind ?? 'booking';
   if (!['held', 'confirmed'].includes(status) || !['booking', 'block'].includes(kind))
     throw new AppError(422, 'invalid', 'status must be held|confirmed, kind booking|block');
   if (b.idempotencyKey != null && (typeof b.idempotencyKey !== 'string' || !b.idempotencyKey))
     throw new AppError(422, 'invalid', 'idempotencyKey must be a non-empty string');
   return withResourceLock(rid, async (c) => {
+    await expireHolds(c, rid);
+    if (wholeDays) { // local midnight to local midnight in the resource's own timezone, DST included
+      const { rows: [t] } = await c.query(
+        `SELECT ($1::date::timestamp AT TIME ZONE tz) AS s, (($2::date + 1)::timestamp AT TIME ZONE tz) AS e FROM resource WHERE id = $3`,
+        [b.fromDate, b.toDate, rid]);
+      if (!t) throw new AppError(404, 'not_found');
+      startsAt = t.s.toISOString(); endsAt = t.e.toISOString();
+    }
     if (b.idempotencyKey) {
       const { rows: [old] } = await c.query(`SELECT ${SEL} FROM booking WHERE idempotency_key = $1`, [b.idempotencyKey]);
       if (old) {
@@ -62,9 +90,10 @@ export async function createBooking(b, actor) {
       }
     }
     const { rows: [r] } = await c.query(
-      `INSERT INTO booking (resource_id, kind, status, starts_at, ends_at, idempotency_key)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${SEL}`,
-      [rid, kind, status, startsAt, endsAt, b.idempotencyKey ?? null]);
+      `INSERT INTO booking (resource_id, kind, status, starts_at, ends_at, idempotency_key, hold_expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::int IS NULL THEN NULL ELSE now() + make_interval(mins => $7::int) END)
+       RETURNING ${SEL}`,
+      [rid, kind, status, startsAt, endsAt, b.idempotencyKey ?? null, status === 'held' ? HOLD_MIN : null]);
     await appendAudit(c, { resourceId: rid, actorId: actor.id, action: 'booking.create', entity: 'booking',
       entityId: r.id, payload: { kind, status, startsAt, endsAt } });
     return pub(r);
@@ -76,6 +105,7 @@ async function change(bookingId, actor, action, set, args, from) {
   const { rows: [b] } = await getPool().query('SELECT resource_id FROM booking WHERE id = $1', [bid]);
   if (!b) throw new AppError(404, 'not_found');
   return withResourceLock(b.resource_id, async (c) => {
+    await expireHolds(c, b.resource_id);
     const { rows: [r] } = await c.query(
       `UPDATE booking SET ${set} WHERE id = $1 AND status = ANY($2) RETURNING ${SEL}`, [bid, from, ...args]);
     if (!r) throw new AppError(409, 'bad_state', `booking is not ${from.join(' or ')}`);

@@ -35,7 +35,7 @@ const book = (as, extra = {}, headers) => call('bookings.create', { as, body: { 
 test('authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)', async () => {
   const ALLOW = { // written out by hand on purpose; a new route has to be added here
     'resources.list': 'vsa', 'resources.create': 'a', 'bookings.list': 'vsa', 'bookings.create': 'sa',
-    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'audit.verify': 'a',
+    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'audit.verify': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
   };
   assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login'].sort());
   assert.deepEqual(Object.keys(POLICY).sort(), Object.keys(H).sort());

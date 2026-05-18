@@ -2,6 +2,7 @@ import { AppError, getPool } from '../lib/db.js';
 import { authenticate, login } from '../lib/auth.js';
 import { verifyAudit } from '../lib/audit.js';
 import * as bk from '../lib/booking.js';
+import * as av from '../lib/availability.js';
 
 // Deny by default: a route must be listed here to run. null = public, otherwise the roles allowed in.
 export const POLICY = {
@@ -14,6 +15,9 @@ export const POLICY = {
   'bookings.cancel': ['admin', 'staff'],
   'bookings.reschedule': ['admin', 'staff'],
   'audit.verify': ['admin'],
+  'services.create': ['admin'],
+  'availability.set': ['admin'],
+  'availability.slots': ['admin', 'staff', 'viewer'],
 };
 
 const json = (status, body, headers = {}) => Response.json(body, { status, headers });
@@ -76,5 +80,11 @@ export const H = {
   'audit.verify': route('audit.verify', async (_, { params }) => {
     if (!/^\d+$/.test(params.id)) throw new AppError(404, 'not_found');
     return json(200, await verifyAudit(getPool(), params.id));
+  }),
+  'services.create': route('services.create', async (req, { params }) => json(201, await av.createService(params.id, await body(req)))),
+  'availability.set': route('availability.set', async (req, { user, params }) => json(200, await av.setAvailability(params.id, await body(req), user))),
+  'availability.slots': route('availability.slots', async (req) => {
+    const q = Object.fromEntries(new URL(req.url).searchParams);
+    return json(200, await av.availableSlots(q));
   }),
 };
