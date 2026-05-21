@@ -149,6 +149,8 @@ test('boot fails closed on a missing or weak secret', () => {
   try {
     process.env.AUDIT_HMAC_KEY = 'short';
     assert.throws(() => env(), /AUDIT_HMAC_KEY/);
+    process.env.AUDIT_HMAC_KEY = 'change-me-audit-key-change-me-audit-key';
+    assert.throws(() => env(), /AUDIT_HMAC_KEY/, 'the placeholder from .env.example is refused');
     delete process.env.DATABASE_URL;
     assert.throws(() => env(), /DATABASE_URL/);
   } finally { Object.assign(process.env, keep); }

@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: moorly
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moorly_dev_only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: moorly
     ports: ["127.0.0.1:5433:5432"]
     volumes: [db-data:/var/lib/postgresql/data]

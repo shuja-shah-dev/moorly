@@ -1,0 +1,58 @@
+PostgreSQL 16.16, 100000 bookings, 12-month window, 30 min service
+
+Sort  (cost=3537418.34..3539234.21 rows=726350 width=16) (actual time=188.426..188.838 rows=4840 loops=1)
+  Sort Key: s.s
+  Sort Method: quicksort  Memory: 382kB
+  Buffers: shared hit=22825
+  CTE r
+    ->  Seq Scan on resource  (cost=0.00..3.25 rows=1 width=19) (actual time=0.011..0.022 rows=1 loops=1)
+          Filter: (id = '1'::bigint)
+          Rows Removed by Filter: 99
+          Buffers: shared hit=2
+  ->  Nested Loop Anti Join  (cost=0.47..3454289.31 rows=726350 width=16) (actual time=0.276..184.909 rows=4840 loops=1)
+        Buffers: shared hit=22825
+        ->  Nested Loop  (cost=0.18..24536.16 rows=730000 width=12) (actual time=0.179..20.231 rows=5840 loops=1)
+              Buffers: shared hit=4382
+              ->  Nested Loop  (cost=0.16..9936.14 rows=730 width=56) (actual time=0.159..13.878 rows=365 loops=1)
+                    Buffers: shared hit=4382
+                    ->  CTE Scan on r  (cost=0.00..0.02 rows=1 width=4) (actual time=0.013..0.013 rows=1 loops=1)
+                          Buffers: shared hit=1
+                    ->  Nested Loop  (cost=0.16..9928.82 rows=730 width=52) (actual time=0.144..13.715 rows=365 loops=1)
+                          Buffers: shared hit=4381
+                          ->  CTE Scan on r r_1  (cost=0.00..0.02 rows=1 width=32) (actual time=0.000..0.013 rows=1 loops=1)
+                                Buffers: shared hit=1
+                          ->  Nested Loop  (cost=0.16..9921.50 rows=730 width=20) (actual time=0.143..13.544 rows=365 loops=1)
+                                Buffers: shared hit=4380
+                                ->  Function Scan on generate_series i  (cost=0.00..3.65 rows=365 width=4) (actual time=0.039..0.187 rows=365 loops=1)
+                                ->  Append  (cost=0.15..27.15 rows=2 width=16) (actual time=0.027..0.035 rows=1 loops=365)
+                                      Buffers: shared hit=4380
+                                      ->  Index Scan using availability_exception_resource on availability_exception x  (cost=0.15..8.17 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=365)
+                                            Index Cond: ((resource_id = '1'::bigint) AND (day = ('2027-01-01'::date + i.i)))
+                                            Filter: (start_local IS NOT NULL)
+                                            Buffers: shared hit=730
+                                      ->  Result  (cost=12.50..18.97 rows=1 width=16) (actual time=0.023..0.030 rows=1 loops=365)
+                                            One-Time Filter: (NOT $3)
+                                            Buffers: shared hit=3650
+                                            InitPlan 2 (returns $3)
+                                              ->  Index Only Scan using availability_exception_resource on availability_exception x_1  (cost=0.15..8.17 rows=1 width=0) (actual time=0.001..0.001 rows=0 loops=365)
+                                                    Index Cond: ((resource_id = '1'::bigint) AND (day = ('2027-01-01'::date + i.i)))
+                                                    Heap Fetches: 0
+                                                    Buffers: shared hit=730
+                                            ->  Bitmap Heap Scan on availability_rule a  (cost=12.50..18.97 rows=1 width=16) (actual time=0.013..0.019 rows=1 loops=365)
+                                                  Recheck Cond: (resource_id = '1'::bigint)
+                                                  Filter: ((weekday)::numeric = EXTRACT(isodow FROM ('2027-01-01'::date + i.i)))
+                                                  Rows Removed by Filter: 6
+                                                  Heap Blocks: exact=2190
+                                                  Buffers: shared hit=2920
+                                                  ->  Bitmap Index Scan on availability_rule_resource  (cost=0.00..4.33 rows=7 width=0) (actual time=0.006..0.006 rows=7 loops=365)
+                                                        Index Cond: (resource_id = '1'::bigint)
+                                                        Buffers: shared hit=730
+              ->  Function Scan on generate_series s  (cost=0.02..10.02 rows=1000 width=8) (actual time=0.008..0.011 rows=16 loops=365)
+        ->  Index Scan using booking_no_overlap on booking b  (cost=0.29..44.56 rows=10 width=22) (actual time=0.027..0.027 rows=0 loops=5840)
+              Index Cond: ((resource_id = '1'::bigint) AND (blocked && tstzrange(s.s, ((s.s + '00:30:00'::interval) + make_interval(0, 0, 0, 0, 0, r.buffer_minutes, '0'::double precision)), '[)'::text)))
+              Filter: ((status = 'confirmed'::booking_status) OR (hold_expires_at > now()))
+              Buffers: shared hit=18443
+Planning:
+  Buffers: shared hit=4
+Planning Time: 1.039 ms
+Execution Time: 189.662 ms
