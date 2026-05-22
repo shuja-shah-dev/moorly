@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
-const URL = process.env.DATABASE_URL ?? 'postgres://moorly:moorly_dev_only@127.0.0.1:5433/moorly';
+const URL = process.env.ADMIN_DATABASE_URL ?? 'postgres://moorly:moorly_dev_only@127.0.0.1:5433/moorly';
 const N = Number(process.env.RACE_N ?? 50);
 const SLOT = ['2026-03-29 09:00+00', '2026-03-29 10:00+00'];
 const testUrl = (db) => { const u = new globalThis.URL(URL); u.pathname = '/' + db; return u.href; };
