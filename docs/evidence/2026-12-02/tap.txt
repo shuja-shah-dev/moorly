@@ -1,0 +1,142 @@
+TAP version 13
+# authz matrix: 44 role x endpoint cells checked
+# Subtest: authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)
+ok 1 - authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)
+  ---
+  duration_ms: 4823.6394
+  ...
+# Subtest: login: bad password, unknown user, lockout after 5 failures, rate limit
+ok 2 - login: bad password, unknown user, lockout after 5 failures, rate limit
+  ---
+  duration_ms: 955.6624
+  ...
+# Subtest: login limit ignores a spoofed X-Forwarded-For without TRUST_PROXY; an expired lock starts counting from zero
+ok 3 - login limit ignores a spoofed X-Forwarded-For without TRUST_PROXY; an expired lock starts counting from zero
+  ---
+  duration_ms: 692.6947
+  ...
+# Subtest: booking API: conflict 409, idempotent replay, key reuse, atomic reschedule, cancel frees the slot
+ok 4 - booking API: conflict 409, idempotent replay, key reuse, atomic reschedule, cancel frees the slot
+  ---
+  duration_ms: 281.5842
+  ...
+# Subtest: input validation: bad JSON, bad dates, bad timezone
+ok 5 - input validation: bad JSON, bad dates, bad timezone
+  ---
+  duration_ms: 14.2821
+  ...
+# API race: HTTP requests 50, DB pool size 10, 201 x1, 409 x49
+# Subtest: API race: 50 concurrent requests for one slot -> exactly 1 created, rest 409
+ok 6 - API race: 50 concurrent requests for one slot -> exactly 1 created, rest 409
+  ---
+  duration_ms: 703.4177
+  ...
+# tamper check: {"ok":false,"brokenAtSeq":3,"reason":"row content does not match its hash"}
+# Subtest: audit chain: valid, app role cannot rewrite it, tampering names the broken row
+ok 7 - audit chain: valid, app role cannot rewrite it, tampering names the broken row
+  ---
+  duration_ms: 120.7434
+  ...
+# Subtest: boot fails closed on a missing or weak secret
+ok 8 - boot fails closed on a missing or weak secret
+  ---
+  duration_ms: 3.6039
+  ...
+# Europe/Berlin: 2920 slots, 2 DST transition(s) found by Intl
+# Subtest: Europe/Berlin: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+ok 9 - Europe/Berlin: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+  ---
+  duration_ms: 10316.5942
+  ...
+# America/New_York: 2920 slots, 2 DST transition(s) found by Intl
+# Subtest: America/New_York: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+ok 10 - America/New_York: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+  ---
+  duration_ms: 4093.6965
+  ...
+# Australia/Sydney: 2920 slots, 2 DST transition(s) found by Intl
+# Subtest: Australia/Sydney: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+ok 11 - Australia/Sydney: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+  ---
+  duration_ms: 4253.1289
+  ...
+# Asia/Kolkata: 2920 slots, 0 DST transition(s) found by Intl
+# Subtest: Asia/Kolkata: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+ok 12 - Asia/Kolkata: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included
+  ---
+  duration_ms: 4073.5378
+  ...
+# skipping America/Havana: Postgres and Node disagree on 2027-01-01T00:00:00.000Z
+# Africa/Cairo: spring-forward 2027-04-30, fall-back 2027-10-28
+# Subtest: a zone whose clock changes around local midnight: gap and repeat are handled as documented
+ok 13 - a zone whose clock changes around local midnight: gap and repeat are handled as documented
+  ---
+  duration_ms: 10814.5871
+  ...
+# Subtest: exceptions replace the weekly rules for that date; closed days offer nothing
+ok 14 - exceptions replace the weekly rules for that date; closed days offer nothing
+  ---
+  duration_ms: 235.3325
+  ...
+# Subtest: buffer: only slots that the constraint would accept are offered, and each offered slot books
+ok 15 - buffer: only slots that the constraint would accept are offered, and each offered slot books
+  ---
+  duration_ms: 129.2414
+  ...
+# Subtest: held bookings expire: the slot reappears, can be booked, the expiry is audited, a late confirm fails
+ok 16 - held bookings expire: the slot reappears, can be booked, the expiry is audited, a late confirm fails
+  ---
+  duration_ms: 118.3653
+  ...
+# Subtest: date-range booking: whole local days across a DST change, on the same engine
+ok 17 - date-range booking: whole local days across a DST change, on the same engine
+  ---
+  duration_ms: 76.1999
+  ...
+# Subtest: availability API: admin sets the schedule, viewer reads slots, bad input is 422, unknown resource 404
+ok 18 - availability API: admin sets the schedule, viewer reads slots, bad input is 422, unknown resource 404
+  ---
+  duration_ms: 69.575
+  ...
+# Subtest: policy for local times that do not exist or happen twice (Berlin 2027), asserted rather than assumed
+ok 19 - policy for local times that do not exist or happen twice (Berlin 2027), asserted rather than assumed
+  ---
+  duration_ms: 4.2278
+  ...
+# naive, barrier:    50/50 overlapping rows
+# Subtest: naive check-then-insert double-books (N=50, all checks before any insert)
+ok 20 - naive check-then-insert double-books (N=50, all checks before any insert)
+  ---
+  duration_ms: 2426.2973
+  ...
+# naive, no barrier: 36/50 overlapping rows
+# Subtest: naive without a barrier, timing as it falls (reported, not asserted)
+ok 21 - naive without a barrier, timing as it falls (reported, not asserted)
+  ---
+  duration_ms: 1343.8236
+  ...
+# correct:           1/50 succeeded, rejected codes: 23P01
+# Subtest: exclusion constraint admits exactly 1 of N=50, the rest get 23P01
+ok 22 - exclusion constraint admits exactly 1 of N=50, the rest get 23P01
+  ---
+  duration_ms: 1145.5311
+  ...
+# Subtest: constraint edges: buffer, back-to-back, cancelled, held, blocked cannot be forged
+ok 23 - constraint edges: buffer, back-to-back, cancelled, held, blocked cannot be forged
+  ---
+  duration_ms: 115.4814
+  ...
+# Subtest: C:\\Personal_Proj\\moorly\\test\\helpers.js
+ok 4 - C:\\Personal_Proj\\moorly\\test\\helpers.js
+  ---
+  duration_ms: 509.0668
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 34733.2904

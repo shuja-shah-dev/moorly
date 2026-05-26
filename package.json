@@ -16,7 +16,8 @@
     "test": "node --env-file=.env --test test/",
     "db:seed": "node --env-file=.env scripts/seed.js",
     "bench:db": "node --env-file=.env scripts/bench.js db",
-    "bench:http": "node --env-file=.env scripts/bench.js http"
+    "bench:http": "node --env-file=.env scripts/bench.js http",
+    "prove": "node scripts/prove.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

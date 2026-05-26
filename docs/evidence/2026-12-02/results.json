@@ -1,0 +1,118 @@
+{
+ "date": "2026-12-02",
+ "node": "v20.19.0",
+ "tests": 24,
+ "pass": 24,
+ "fail": 0,
+ "evidence": [
+  "authz matrix: 44 role x endpoint cells checked",
+  "API race: HTTP requests 50, DB pool size 10, 201 x1, 409 x49",
+  "tamper check: {\"ok\":false,\"brokenAtSeq\":3,\"reason\":\"row content does not match its hash\"}",
+  "Europe/Berlin: 2920 slots, 2 DST transition(s) found by Intl",
+  "America/New_York: 2920 slots, 2 DST transition(s) found by Intl",
+  "Australia/Sydney: 2920 slots, 2 DST transition(s) found by Intl",
+  "Asia/Kolkata: 2920 slots, 0 DST transition(s) found by Intl",
+  "Africa/Cairo: spring-forward 2027-04-30, fall-back 2027-10-28",
+  "naive, barrier:    50/50 overlapping rows",
+  "naive, no barrier: 36/50 overlapping rows",
+  "correct:           1/50 succeeded, rejected codes: 23P01"
+ ],
+ "cases": [
+  {
+   "name": "authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)",
+   "passed": true
+  },
+  {
+   "name": "login: bad password, unknown user, lockout after 5 failures, rate limit",
+   "passed": true
+  },
+  {
+   "name": "login limit ignores a spoofed X-Forwarded-For without TRUST_PROXY; an expired lock starts counting from zero",
+   "passed": true
+  },
+  {
+   "name": "booking API: conflict 409, idempotent replay, key reuse, atomic reschedule, cancel frees the slot",
+   "passed": true
+  },
+  {
+   "name": "input validation: bad JSON, bad dates, bad timezone",
+   "passed": true
+  },
+  {
+   "name": "API race: 50 concurrent requests for one slot -> exactly 1 created, rest 409",
+   "passed": true
+  },
+  {
+   "name": "audit chain: valid, app role cannot rewrite it, tampering names the broken row",
+   "passed": true
+  },
+  {
+   "name": "boot fails closed on a missing or weak secret",
+   "passed": true
+  },
+  {
+   "name": "Europe/Berlin: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included",
+   "passed": true
+  },
+  {
+   "name": "America/New_York: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included",
+   "passed": true
+  },
+  {
+   "name": "Australia/Sydney: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included",
+   "passed": true
+  },
+  {
+   "name": "Asia/Kolkata: every day of 2027 offers exactly the 09:00-16:00 local slots, DST days included",
+   "passed": true
+  },
+  {
+   "name": "a zone whose clock changes around local midnight: gap and repeat are handled as documented",
+   "passed": true
+  },
+  {
+   "name": "exceptions replace the weekly rules for that date; closed days offer nothing",
+   "passed": true
+  },
+  {
+   "name": "buffer: only slots that the constraint would accept are offered, and each offered slot books",
+   "passed": true
+  },
+  {
+   "name": "held bookings expire: the slot reappears, can be booked, the expiry is audited, a late confirm fails",
+   "passed": true
+  },
+  {
+   "name": "date-range booking: whole local days across a DST change, on the same engine",
+   "passed": true
+  },
+  {
+   "name": "availability API: admin sets the schedule, viewer reads slots, bad input is 422, unknown resource 404",
+   "passed": true
+  },
+  {
+   "name": "policy for local times that do not exist or happen twice (Berlin 2027), asserted rather than assumed",
+   "passed": true
+  },
+  {
+   "name": "naive check-then-insert double-books (N=50, all checks before any insert)",
+   "passed": true
+  },
+  {
+   "name": "naive without a barrier, timing as it falls (reported, not asserted)",
+   "passed": true
+  },
+  {
+   "name": "exclusion constraint admits exactly 1 of N=50, the rest get 23P01",
+   "passed": true
+  },
+  {
+   "name": "constraint edges: buffer, back-to-back, cancelled, held, blocked cannot be forged",
+   "passed": true
+  },
+  {
+   "name": "C:\\\\Personal_Proj\\\\moorly\\\\test\\\\helpers.js",
+   "passed": true
+  }
+ ]
+}

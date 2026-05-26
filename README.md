@@ -17,7 +17,7 @@ for the reference it was studied against and what it does differently.
 | Tampering with, or deleting, an audit row is detected and the broken row named | `test/api.test.js` |
 | Storage per row and 12-month availability p95 on 100,000 bookings | `npm run bench:db`, results in [bench/results.md](bench/results.md) |
 
-Measured on an i7-6500U (2 cores), 7.9 GB RAM, Postgres limited to 384 MB. Numbers and their limits are in `bench/results.md`.
+The latest run is in [docs/evidence/](docs/evidence/). Measured on an i7-6500U (2 cores), 7.9 GB RAM, Postgres limited to 384 MB. Numbers and their limits are in `bench/results.md`.
 
 ## Run it
 
@@ -38,6 +38,7 @@ docker compose up -d --wait db     # Postgres 16 on 127.0.0.1:5433
 npm run db:migrate                 # applies prisma/migrations in order, once each
 npm run db:setup                   # sets the app role password, creates the first admin from FIRST_ADMIN_*
 npm test                           # 24 tests; they create and drop their own moorly_test_* databases
+npm run prove                      # same tests, writes docs/evidence/<date>/ (index.html, results.json, raw TAP)
 npm run dev                        # http://localhost:3000, JSON API only for now
 ```
 
