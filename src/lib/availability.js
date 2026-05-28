@@ -83,7 +83,8 @@ slots AS (
   FROM win, LATERAL generate_series(ws, we - make_interval(mins => $4), make_interval(mins => $4)) AS s
 )
 SELECT slots.starts_at, slots.ends_at FROM slots, r
-WHERE NOT EXISTS (
+WHERE slots.starts_at >= now()
+  AND NOT EXISTS (
   SELECT 1 FROM booking b
   WHERE b.resource_id = $1
     AND b.status IN ('held', 'confirmed')

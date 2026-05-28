@@ -100,14 +100,14 @@ export async function createBooking(b, actor) {
   });
 }
 
-async function change(bookingId, actor, action, set, args, from) {
+async function change(bookingId, actor, action, set, args, from, also = '') {
   const bid = id(bookingId);
   const { rows: [b] } = await getPool().query('SELECT resource_id FROM booking WHERE id = $1', [bid]);
   if (!b) throw new AppError(404, 'not_found');
   return withResourceLock(b.resource_id, async (c) => {
     await expireHolds(c, b.resource_id);
     const { rows: [r] } = await c.query(
-      `UPDATE booking SET ${set} WHERE id = $1 AND status = ANY($2) RETURNING ${SEL}`, [bid, from, ...args]);
+      `UPDATE booking SET ${set} WHERE id = $1 AND status = ANY($2)${also} RETURNING ${SEL}`, [bid, from, ...args]);
     if (!r) throw new AppError(409, 'bad_state', `booking is not ${from.join(' or ')}`);
     await appendAudit(c, { resourceId: b.resource_id, actorId: actor.id, action, entity: 'booking', entityId: bid,
       payload: { status: r.status, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString() } });
@@ -119,6 +119,11 @@ export const cancelBooking = (bid, actor) =>
   change(bid, actor, 'booking.cancel', `status = 'cancelled'`, [], ['held', 'confirmed']);
 export const confirmBooking = (bid, actor) =>
   change(bid, actor, 'booking.confirm', `status = 'confirmed'`, [], ['held']);
+// Only after the start time: a future booking cannot be marked completed or no-show to free its slot early.
+export const completeBooking = (bid, actor) =>
+  change(bid, actor, 'booking.complete', `status = 'completed'`, [], ['confirmed'], ' AND starts_at <= now()');
+export const noShowBooking = (bid, actor) =>
+  change(bid, actor, 'booking.no_show', `status = 'no_show'`, [], ['confirmed'], ' AND starts_at <= now()');
 // One UPDATE in one transaction: if the new time is taken (23P01) nothing changes and the old slot is kept.
 export const rescheduleBooking = (bid, b, actor) => {
   const { startsAt, endsAt } = span(b);

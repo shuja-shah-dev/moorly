@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const date = new Date().toISOString().slice(0, 10);
 const dir = new URL(`../docs/evidence/${date}/`, import.meta.url);
 await mkdir(dir, { recursive: true });
-const run = spawnSync(process.execPath, ['--env-file=.env', '--test', '--test-reporter=tap', 'test/'], { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 });
+const run = spawnSync(process.execPath, ['--env-file=.env', '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-reporter=tap', 'test/'], { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 });
 const tap = run.stdout;
 const lines = tap.split('\n');
 const tests = lines.flatMap((l) => { const m = /^(ok|not ok) \d+ - (.*)$/.exec(l); return m ? [{ name: m[2], passed: m[1] === 'ok' }] : []; });

@@ -37,7 +37,7 @@ npm ci
 docker compose up -d --wait db     # Postgres 16 on 127.0.0.1:5433
 npm run db:migrate                 # applies prisma/migrations in order, once each
 npm run db:setup                   # sets the app role password, creates the first admin from FIRST_ADMIN_*
-npm test                           # 24 tests; they create and drop their own moorly_test_* databases
+npm test                           # 27 tests, run one file at a time; they create and drop their own moorly_test_* databases
 npm run prove                      # same tests, writes docs/evidence/<date>/ (index.html, results.json, raw TAP)
 npm run dev                        # http://localhost:3000, JSON API only for now
 ```
@@ -66,7 +66,7 @@ Browse the tables with `docker compose --profile tools up -d adminer` and open h
 
 `POST /api/auth/login` · `GET|POST /api/resources` · `PUT /api/resources/:id/availability` · `POST /api/resources/:id/services` ·
 `GET /api/availability?resourceId&from&to&(serviceId|durationMinutes)` · `GET|POST /api/bookings` ·
-`POST /api/bookings/:id/(confirm|cancel|reschedule)` · `GET /api/resources/:id/audit/verify`
+`POST /api/bookings/:id/(confirm|cancel|reschedule|complete|no-show)` (the last two only after the start time) · `GET /api/resources/:id/audit/verify`
 
 ## Alignment with ISO/IEC 27001:2022 Annex A
 
@@ -84,5 +84,7 @@ Moorly implements technical controls aligned to ISO/IEC 27001:2022 Annex A. It i
 
 - No UI yet; the API is exercised by tests, a browser session, and benchmarks. No payments, calendar sync, teams or seat-count capacity.
 - Seeded rows skip the audit chain (they are fixtures).
+- Login rate limit: 10 attempts a minute per client IP when `TRUST_PROXY=1`, otherwise per email (a spoofed header cannot dodge it). The counter is in memory, per process.
+- The app database role cannot create users or change roles or password hashes (migration 0005); users are created by `npm run db:setup`.
 - The 12-month availability query probes the exclusion index once per candidate slot; see `bench/results.md` for what that costs on this hardware.
 - Source is plain JavaScript for now.

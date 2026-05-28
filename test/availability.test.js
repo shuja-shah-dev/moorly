@@ -173,3 +173,10 @@ test('policy for local times that do not exist or happen twice (Berlin 2027), as
   // 2027-10-31: 03:00 CEST falls back to 02:00 CET, so 02:30 happens twice (00:30Z and 01:30Z). The later one is used.
   assert.equal(await at('2027-10-31 02:30'), '2027-10-31T01:30:00.000Z');
 });
+
+test('slots in the past are never offered', async () => {
+  const r = await resource('Europe/Berlin', 0, everyDay('00:00', '23:59'));
+  const dayMs = 86_400_000, iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const slots = await lib.availableSlots({ resourceId: r.id, from: iso(Date.now() - 2 * dayMs), to: iso(Date.now() + 2 * dayMs), durationMinutes: 60 });
+  assert.ok(slots.length > 24 && slots.every((s) => Date.parse(s.startsAt) >= Date.now() - 1000));
+});

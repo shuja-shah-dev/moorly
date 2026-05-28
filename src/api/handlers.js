@@ -14,6 +14,8 @@ export const POLICY = {
   'bookings.confirm': ['admin', 'staff'],
   'bookings.cancel': ['admin', 'staff'],
   'bookings.reschedule': ['admin', 'staff'],
+  'bookings.complete': ['admin', 'staff'],
+  'bookings.noShow': ['admin', 'staff'],
   'audit.verify': ['admin'],
   'services.create': ['admin'],
   'availability.set': ['admin'],
@@ -44,10 +46,10 @@ export function route(key, fn) {
 
 // ponytail: in-memory, per process; use a shared store if the app runs on more than one instance.
 // X-Forwarded-For is only believed when TRUST_PROXY=1 (a proxy you run sets it). Otherwise one shared bucket,
-// so rotating the header cannot dodge the limit. Empty buckets are dropped and the map is capped.
+// so rotating the header cannot dodge the limit (the bucket is then per email, so one noisy account cannot lock out everyone else). Empty buckets are dropped and the map is capped.
 const hits = new Map();
-const limited = (req) => {
-  const ip = process.env.TRUST_PROXY === '1' ? req.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'direct' : 'direct';
+const limited = (req, email) => {
+  const ip = process.env.TRUST_PROXY === '1' ? req.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'direct' : `email:${String(email).toLowerCase()}`;
   const now = Date.now(), recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
   recent.push(now);
   hits.delete(ip); hits.set(ip, recent); // re-insert keeps the oldest keys first
@@ -57,8 +59,8 @@ const limited = (req) => {
 
 export const H = {
   'auth.login': route('auth.login', async (req) => {
-    if (limited(req)) throw new AppError(429, 'rate_limited');
     const b = await body(req);
+    if (limited(req, b.email)) throw new AppError(429, 'rate_limited');
     const s = await login(String(b.email ?? ''), b.password);
     const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
     return json(200, { user: s.user, token: s.token }, {
@@ -75,6 +77,8 @@ export const H = {
   }),
   'bookings.confirm': route('bookings.confirm', async (_, { user, params }) => json(200, await bk.confirmBooking(params.id, user))),
   'bookings.cancel': route('bookings.cancel', async (_, { user, params }) => json(200, await bk.cancelBooking(params.id, user))),
+  'bookings.complete': route('bookings.complete', async (_, { user, params }) => json(200, await bk.completeBooking(params.id, user))),
+  'bookings.noShow': route('bookings.noShow', async (_, { user, params }) => json(200, await bk.noShowBooking(params.id, user))),
   'bookings.reschedule': route('bookings.reschedule', async (req, { user, params }) =>
     json(200, await bk.rescheduleBooking(params.id, await body(req), user))),
   'audit.verify': route('audit.verify', async (_, { params }) => {

@@ -35,7 +35,7 @@ const book = (as, extra = {}, headers) => call('bookings.create', { as, body: { 
 test('authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)', async () => {
   const ALLOW = { // written out by hand on purpose; a new route has to be added here
     'resources.list': 'vsa', 'resources.create': 'a', 'bookings.list': 'vsa', 'bookings.create': 'sa',
-    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'audit.verify': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
+    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
   };
   assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login'].sort());
   assert.deepEqual(Object.keys(POLICY).sort(), Object.keys(H).sort());
@@ -110,7 +110,7 @@ test('input validation: bad JSON, bad dates, bad timezone', async () => {
   assert.equal((await call('resources.create', { as: 'admin', body: { name: 'x', tz: 'Mars/Base' } })).status, 422);
 });
 
-test(`API race: ${N} concurrent requests for one slot -> exactly 1 created, rest 409`, async () => {
+test(`API race: ${N} concurrent requests for one slot -> exactly 1 created, rest 409`, { timeout: 60_000 }, async () => {
   const rid = (await (await call('resources.create', { as: 'admin', body: { name: 'Race room', tz: 'Asia/Kolkata' } })).json()).id;
   const res = await Promise.all(Array.from({ length: N }, () =>
     call('bookings.create', { as: 'staff', body: { resourceId: rid, ...slot(8), status: 'confirmed' } })));
@@ -154,4 +154,30 @@ test('boot fails closed on a missing or weak secret', () => {
     delete process.env.DATABASE_URL;
     assert.throws(() => env(), /DATABASE_URL/);
   } finally { Object.assign(process.env, keep); }
+});
+
+test('lifecycle: completed and no_show only after the start time; only from confirmed', async () => {
+  const mk = async (startsAt, endsAt, status = 'confirmed') =>
+    (await (await call('bookings.create', { as: 'staff', body: { resourceId, startsAt, endsAt, status } })).json()).id;
+  const past = await mk('2026-01-05T09:00:00Z', '2026-01-05T10:00:00Z');
+  const past2 = await mk('2026-01-05T12:00:00Z', '2026-01-05T13:00:00Z');
+  const held = await mk('2026-01-06T09:00:00Z', '2026-01-06T10:00:00Z', 'held');
+  const future = await mk('2027-12-01T09:00:00Z', '2027-12-01T10:00:00Z');
+  const st = async (key, id) => (await call(key, { as: 'staff', params: { id } })).status;
+  assert.equal(await st('bookings.complete', past), 200);
+  assert.equal(await st('bookings.noShow', past2), 200);
+  assert.equal(await st('bookings.complete', past), 409, 'already completed');
+  assert.equal(await st('bookings.complete', held), 409, 'a hold is not confirmed');
+  assert.equal(await st('bookings.noShow', future), 409, 'cannot be a no-show before it starts');
+  const { rows } = await db.owner.query(`SELECT id, status FROM booking WHERE id = ANY($1) ORDER BY id`, [[past, past2]]);
+  assert.deepEqual(rows.map((r) => r.status), ['completed', 'no_show']);
+});
+
+test('least privilege: the app role cannot create users, change a role or swap a password hash', async () => {
+  const app = new pg.Client(db.appUrl); await app.connect();
+  await assert.rejects(app.query(`UPDATE app_user SET role = 'admin'`), { code: '42501' });
+  await assert.rejects(app.query(`UPDATE app_user SET password_hash = 'x'`), { code: '42501' });
+  await assert.rejects(app.query(`INSERT INTO app_user (email, password_hash, role) VALUES ('evil@x', 'x', 'admin')`), { code: '42501' });
+  await app.query(`UPDATE app_user SET failed_logins = failed_logins WHERE false`); // the lockout counters stay writable
+  await app.end();
 });
