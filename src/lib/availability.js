@@ -109,3 +109,17 @@ export async function availableSlots({ resourceId, from, to, durationMinutes, se
   const { rows } = await db.query(SLOTS_SQL, [id, from, to, mins]);
   return rows.map((x) => ({ startsAt: x.starts_at.toISOString(), endsAt: x.ends_at.toISOString() }));
 }
+
+export async function listServices(resourceId) {
+  const { rows } = await getPool().query('SELECT * FROM service WHERE resource_id = $1 ORDER BY id', [rid(resourceId)]);
+  return rows.map((s) => ({ id: s.id, resourceId: s.resource_id, name: s.name, durationMinutes: s.duration_minutes }));
+}
+
+export async function getAvailability(resourceId) {
+  const id = rid(resourceId), db = getPool();
+  const { rows: rules } = await db.query(
+    `SELECT weekday, to_char(start_local, 'HH24:MI') AS start, to_char(end_local, 'HH24:MI') AS "end" FROM availability_rule WHERE resource_id = $1 ORDER BY weekday, start_local`, [id]);
+  const { rows: ex } = await db.query(
+    `SELECT to_char(day, 'YYYY-MM-DD') AS date, to_char(start_local, 'HH24:MI') AS start, to_char(end_local, 'HH24:MI') AS "end" FROM availability_exception WHERE resource_id = $1 ORDER BY day, start_local`, [id]);
+  return { rules, exceptions: ex.map((x) => (x.start ? x : { date: x.date, closed: true })) };
+}

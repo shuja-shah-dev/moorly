@@ -1,5 +1,5 @@
 import { AppError, getPool } from '../lib/db.js';
-import { authenticate, login } from '../lib/auth.js';
+import { authenticate, login, logout } from '../lib/auth.js';
 import { verifyAudit } from '../lib/audit.js';
 import * as bk from '../lib/booking.js';
 import * as av from '../lib/availability.js';
@@ -7,6 +7,11 @@ import * as av from '../lib/availability.js';
 // Deny by default: a route must be listed here to run. null = public, otherwise the roles allowed in.
 export const POLICY = {
   'auth.login': null,
+  'auth.me': ['admin', 'staff', 'viewer'],
+  'auth.logout': ['admin', 'staff', 'viewer'],
+  'services.list': ['admin', 'staff', 'viewer'],
+  'availability.get': ['admin', 'staff', 'viewer'],
+  'audit.list': ['admin'],
   'resources.list': ['admin', 'staff', 'viewer'],
   'resources.create': ['admin'],
   'bookings.list': ['admin', 'staff', 'viewer'],
@@ -69,7 +74,7 @@ export const H = {
   'resources.list': route('resources.list', async () => json(200, await bk.listResources())),
   'resources.create': route('resources.create', async (req, { user }) => json(201, await bk.createResource(await body(req), user))),
   'bookings.list': route('bookings.list', async (req) =>
-    json(200, await bk.listBookings(new URL(req.url).searchParams.get('resourceId')))),
+    json(200, await bk.listBookings(...(({ resourceId, from, to }) => [resourceId, { from, to }])(Object.fromEntries(new URL(req.url).searchParams))))),
   'bookings.create': route('bookings.create', async (req, { user }) => {
     const b = await body(req);
     const r = await bk.createBooking({ ...b, idempotencyKey: req.headers.get('idempotency-key') ?? b.idempotencyKey }, user);
@@ -90,5 +95,19 @@ export const H = {
   'availability.slots': route('availability.slots', async (req) => {
     const q = Object.fromEntries(new URL(req.url).searchParams);
     return json(200, await av.availableSlots(q));
+  }),
+  'auth.me': route('auth.me', async (_, { user }) => json(200, user)),
+  'auth.logout': route('auth.logout', async (req) => {
+    await logout(req);
+    return json(200, { ok: true }, { 'Set-Cookie': 'moorly_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' });
+  }),
+  'services.list': route('services.list', async (req) => json(200, await av.listServices(new URL(req.url).searchParams.get('resourceId')))),
+  'availability.get': route('availability.get', async (_, { params }) => json(200, await av.getAvailability(params.id))),
+  'audit.list': route('audit.list', async (req, { params }) => {
+    if (!/^\d+$/.test(params.id)) throw new AppError(404, 'not_found');
+    const limit = Math.min(Math.max(Number(new URL(req.url).searchParams.get('limit')) || 100, 1), 500);
+    const { rows } = await getPool().query(
+      `SELECT seq, created_at, actor_id, action, entity, entity_id, payload, left(hash, 12) AS hash FROM audit_log WHERE resource_id = $1 ORDER BY seq DESC LIMIT $2`, [params.id, limit]);
+    return json(200, rows.map((r) => ({ seq: r.seq, at: r.created_at.toISOString(), actorId: r.actor_id, action: r.action, entity: r.entity, entityId: r.entity_id, payload: r.payload, hash: r.hash })));
   }),
 };

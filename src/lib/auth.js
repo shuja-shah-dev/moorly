@@ -33,10 +33,16 @@ export async function login(email, password) {
   return { token, maxAge: SESSION_HOURS * 3600, user: { id: u.id, email: u.email, role: u.role } };
 }
 
+const tokenOf = (req) => /^Bearer (\S+)$/.exec(req.headers.get('authorization') ?? '')?.[1]
+  ?? /(?:^|;\s*)moorly_session=([\w-]+)/.exec(req.headers.get('cookie') ?? '')?.[1];
+
+export async function logout(req) {
+  const token = tokenOf(req);
+  if (token) await getPool().query('DELETE FROM session WHERE token_hash = $1', [sha256(token)]);
+}
+
 export async function authenticate(req) {
-  const cookie = /(?:^|;\s*)moorly_session=([\w-]+)/.exec(req.headers.get('cookie') ?? '')?.[1];
-  const bearer = /^Bearer (\S+)$/.exec(req.headers.get('authorization') ?? '')?.[1];
-  const token = bearer ?? cookie;
+  const token = tokenOf(req);
   if (!token) return null;
   const { rows: [u] } = await getPool().query(
     `SELECT u.id, u.email, u.role FROM session s JOIN app_user u ON u.id = s.user_id

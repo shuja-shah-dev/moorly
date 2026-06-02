@@ -40,9 +40,13 @@ export async function listResources() {
   return rows.map((r) => ({ id: r.id, name: r.name, tz: r.tz, bufferMinutes: r.buffer_minutes }));
 }
 
-export async function listBookings(resourceId) {
+// Optional from/to (ISO) keep only bookings that overlap that window. The calendar asks for one day or one week at a time.
+export async function listBookings(resourceId, { from, to } = {}) {
+  const lo = from ? when(from, 'from') : null, hi = to ? when(to, 'to') : null;
   const { rows } = await getPool().query(
-    `SELECT ${SEL} FROM booking WHERE resource_id = $1 ORDER BY starts_at`, [id(resourceId)]);
+    `SELECT ${SEL} FROM booking WHERE resource_id = $1
+       AND ($2::timestamptz IS NULL OR ends_at > $2) AND ($3::timestamptz IS NULL OR starts_at < $3) ORDER BY starts_at`,
+    [id(resourceId), lo, hi]);
   return rows.map(pub);
 }
 

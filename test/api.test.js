@@ -35,9 +35,9 @@ const book = (as, extra = {}, headers) => call('bookings.create', { as, body: { 
 test('authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)', async () => {
   const ALLOW = { // written out by hand on purpose; a new route has to be added here
     'resources.list': 'vsa', 'resources.create': 'a', 'bookings.list': 'vsa', 'bookings.create': 'sa',
-    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
+    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'auth.me': 'vsa', 'services.list': 'vsa', 'availability.get': 'vsa', 'audit.list': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
   };
-  assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login'].sort());
+  assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login', 'auth.logout'].sort());
   assert.deepEqual(Object.keys(POLICY).sort(), Object.keys(H).sort());
   let cells = 0;
   for (const [key, who] of Object.entries(ALLOW)) {
@@ -48,6 +48,12 @@ test('authorisation matrix: every role x every endpoint (n = anonymous, v = view
       else assert.equal(res.status, expected, `${key} as ${letter}`);
       cells++;
     }
+  }
+  // logout ends the caller's own session, so it gets a fresh login per role instead of sharing the matrix tokens
+  assert.equal((await call('auth.logout')).status, 401);
+  for (const role of ['viewer', 'staff', 'admin']) {
+    const t = (await (await call('auth.login', { body: { email: `${role}@test.local`, password: PASSWORD } })).json()).token;
+    assert.equal((await call('auth.logout', { token: t })).status, 200); cells++;
   }
   console.log(`authz matrix: ${cells} role x endpoint cells checked`);
   const unlisted = route('not.in.policy', async () => Response.json({ ok: true }));
@@ -180,4 +186,26 @@ test('least privilege: the app role cannot create users, change a role or swap a
   await assert.rejects(app.query(`INSERT INTO app_user (email, password_hash, role) VALUES ('evil@x', 'x', 'admin')`), { code: '42501' });
   await app.query(`UPDATE app_user SET failed_logins = failed_logins WHERE false`); // the lockout counters stay writable
   await app.end();
+});
+
+test('UI support routes: me, logout kills the session, bookings window filter, services and schedule reads, audit list', async () => {
+  const me = await (await call('auth.me', { as: 'staff' })).json();
+  assert.equal(me.role, 'staff');
+  const rid = (await (await call('resources.create', { as: 'admin', body: { name: 'UI chair', tz: 'Europe/London' } })).json()).id;
+  await call('services.create', { as: 'admin', params: { id: rid }, body: { name: 'Trim', durationMinutes: 30 } });
+  await call('availability.set', { as: 'admin', params: { id: rid }, body: { rules: [{ weekday: 1, start: '09:00', end: '12:00' }], exceptions: [{ date: '2027-01-04', closed: true }] } });
+  assert.equal((await (await call('services.list', { as: 'viewer', query: `?resourceId=${rid}` })).json())[0].durationMinutes, 30);
+  const sched = await (await call('availability.get', { as: 'viewer', params: { id: rid } })).json();
+  assert.deepEqual(sched, { rules: [{ weekday: 1, start: '09:00', end: '12:00' }], exceptions: [{ date: '2027-01-04', closed: true }] });
+  await call('bookings.create', { as: 'staff', body: { resourceId: rid, startsAt: '2027-03-01T10:00:00Z', endsAt: '2027-03-01T11:00:00Z', status: 'confirmed' } });
+  const inWin = await (await call('bookings.list', { as: 'viewer', query: `?resourceId=${rid}&from=2027-03-01T00:00:00Z&to=2027-03-02T00:00:00Z` })).json();
+  const outWin = await (await call('bookings.list', { as: 'viewer', query: `?resourceId=${rid}&from=2027-03-02T00:00:00Z&to=2027-03-03T00:00:00Z` })).json();
+  assert.deepEqual([inWin.length, outWin.length], [1, 0]);
+  const log = await (await call('audit.list', { as: 'admin', params: { id: rid } })).json();
+  assert.deepEqual(log.map((r) => r.action), ['booking.create', 'availability.set', 'resource.create']);
+  assert.ok(!JSON.stringify(log).includes('"hash":"' + 'x'.repeat(64)), 'only a short hash prefix is exposed');
+  const tok = (await (await call('auth.login', { body: { email: 'viewer@test.local', password: PASSWORD } })).json()).token;
+  assert.equal((await call('auth.me', { token: tok })).status, 200);
+  assert.equal((await call('auth.logout', { token: tok })).status, 200);
+  assert.equal((await call('auth.me', { token: tok })).status, 401, 'session is gone after logout');
 });
