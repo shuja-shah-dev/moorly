@@ -1,11 +1,11 @@
 {
  "date": "2026-12-02",
  "node": "v20.19.0",
- "tests": 27,
- "pass": 27,
+ "tests": 28,
+ "pass": 28,
  "fail": 0,
  "evidence": [
-  "authz matrix: 52 role x endpoint cells checked",
+  "authz matrix: 71 role x endpoint cells checked",
   "API race: HTTP requests 50, DB pool size 10, 201 x1, 409 x49",
   "tamper check: {\"ok\":false,\"brokenAtSeq\":3,\"reason\":\"row content does not match its hash\"}",
   "Europe/Berlin: 2920 slots, 2 DST transition(s) found by Intl",
@@ -14,7 +14,7 @@
   "Asia/Kolkata: 2920 slots, 0 DST transition(s) found by Intl",
   "Africa/Cairo: spring-forward 2027-04-30, fall-back 2027-10-28",
   "naive, barrier:    50/50 overlapping rows",
-  "naive, no barrier: 7/50 overlapping rows",
+  "naive, no barrier: 46/50 overlapping rows",
   "correct:           1/50 succeeded, rejected codes: 23P01"
  ],
  "cases": [
@@ -56,6 +56,10 @@
   },
   {
    "name": "least privilege: the app role cannot create users, change a role or swap a password hash",
+   "passed": true
+  },
+  {
+   "name": "UI support routes: me, logout kills the session, bookings window filter, services and schedule reads, audit list",
    "passed": true
   },
   {

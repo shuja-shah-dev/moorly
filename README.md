@@ -39,7 +39,7 @@ npm run db:migrate                 # applies prisma/migrations in order, once ea
 npm run db:setup                   # sets the app role password, creates the first admin from FIRST_ADMIN_*
 npm test                           # 27 tests, run one file at a time; they create and drop their own moorly_test_* databases
 npm run prove                      # same tests, writes docs/evidence/<date>/ (index.html, results.json, raw TAP)
-npm run dev                        # http://localhost:3000, JSON API only for now
+npm run dev                        # http://localhost:3000 : sign in with FIRST_ADMIN_EMAIL / FIRST_ADMIN_PASSWORD
 ```
 
 Optional: `npm run db:seed` (100 synthetic resources, 100,000 bookings), then `npm run bench:db`. For the HTTP benchmark use
@@ -62,11 +62,15 @@ Browse the tables with `docker compose --profile tools up -d adminer` and open h
 - **Access**: roles `admin`, `staff`, `viewer`; a route not listed in `POLICY` is refused. Passwords use argon2id, accounts lock for 15 minutes
   after 5 failures, sessions are opaque tokens stored hashed, logins are rate limited (X-Forwarded-For is trusted only with `TRUST_PROXY=1`).
 
+## UI
+
+Next.js app router, plain CSS from `design/tokens.css`, no UI library. Times on the calendar are shown in each resource's own timezone, and the booking drawer also shows your zone. `npm run dev` is slow on a 2-core machine; for demos use `npm run build && npm start`.
+
 ## API (JSON)
 
 `POST /api/auth/login` · `GET|POST /api/resources` · `PUT /api/resources/:id/availability` · `POST /api/resources/:id/services` ·
 `GET /api/availability?resourceId&from&to&(serviceId|durationMinutes)` · `GET|POST /api/bookings` ·
-`POST /api/bookings/:id/(confirm|cancel|reschedule|complete|no-show)` (the last two only after the start time) · `GET /api/resources/:id/audit/verify`
+`POST /api/bookings/:id/(confirm|cancel|reschedule|complete|no-show)` (the last two only after the start time) · `GET /api/resources/:id/audit/verify` · `GET /api/resources/:id/audit` · `GET|PUT /api/resources/:id/availability` · `GET /api/services` · `GET /api/auth/me` · `POST /api/auth/logout`
 
 ## Alignment with ISO/IEC 27001:2022 Annex A
 
@@ -82,7 +86,9 @@ Moorly implements technical controls aligned to ISO/IEC 27001:2022 Annex A. It i
 
 ## Known limits
 
-- No UI yet; the API is exercised by tests, a browser session, and benchmarks. No payments, calendar sync, teams or seat-count capacity.
+- The UI covers sign-in, a day/week calendar with a booking drawer (confirm, reschedule, cancel, complete, no-show), new bookings from free slots, resources with opening hours and services, the audit log with chain verification, and a light/dark theme. Not built yet: reports, a public booking page for customers (needs the guest-token design), customer records, drag-to-reschedule, user management.
+- Satoshi is not bundled (the download was blocked), so body text falls back to the system font until its files are added to `public/fonts`.
+- No payments, calendar sync, teams or seat-count capacity.
 - Seeded rows skip the audit chain (they are fixtures).
 - Login rate limit: 10 attempts a minute per client IP when `TRUST_PROXY=1`, otherwise per email (a spoofed header cannot dodge it). The counter is in memory, per process.
 - The app database role cannot create users or change roles or password hashes (migration 0005); users are created by `npm run db:setup`.
