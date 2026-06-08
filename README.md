@@ -64,7 +64,7 @@ Browse the tables with `docker compose --profile tools up -d adminer` and open h
 
 ## UI
 
-Next.js app router, plain CSS from `design/tokens.css`, no UI library. Times on the calendar are shown in each resource's own timezone, and the booking drawer also shows your zone. `npm run dev` is slow on a 2-core machine; for demos use `npm run build && npm start`.
+Next.js app router, plain CSS from `design/tokens.css`, no UI library. Type is Satoshi (self-hosted, Fontshare Free Font License) and Instrument Serif. Times on the calendar are shown in each resource's own timezone, and the booking drawer also shows your zone. `npm run dev` is slow on a 2-core machine; for demos use `npm run build && npm start`.
 
 ## API (JSON)
 
@@ -86,8 +86,7 @@ Moorly implements technical controls aligned to ISO/IEC 27001:2022 Annex A. It i
 
 ## Known limits
 
-- The UI covers sign-in, a day/week calendar with a booking drawer (confirm, reschedule, cancel, complete, no-show), new bookings from free slots, resources with opening hours and services, the audit log with chain verification, and a light/dark theme. Not built yet: reports, a public booking page for customers (needs the guest-token design), customer records, drag-to-reschedule, user management.
-- Satoshi is not bundled (the download was blocked), so body text falls back to the system font until its files are added to `public/fonts`.
+- The UI covers sign-in, a day/week calendar with a booking drawer (confirm, reschedule, cancel, complete, no-show), new bookings from free slots, resources with opening hours and services, the audit log with chain verification, and a light/dark theme. Not built yet: a public booking page for customers (needs the guest-token design), customer records, drag-to-reschedule, user management.
 - No payments, calendar sync, teams or seat-count capacity.
 - Seeded rows skip the audit chain (they are fixtures).
 - Login rate limit: 10 attempts a minute per client IP when `TRUST_PROXY=1`, otherwise per email (a spoofed header cannot dodge it). The counter is in memory, per process.

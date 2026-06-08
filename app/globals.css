@@ -1,4 +1,7 @@
-/* Tokens from design/tokens.css. Satoshi is not bundled yet (download blocked); system-ui stands in until its files are added to /public/fonts. */
+/* Tokens from design/tokens.css. Satoshi is self-hosted from /public/fonts (Fontshare Free Font License, see Satoshi-LICENSE.txt). */
+@font-face { font-family: "Satoshi"; src: url('/fonts/Satoshi-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Satoshi"; src: url('/fonts/Satoshi-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Satoshi"; src: url('/fonts/Satoshi-Bold.woff2') format('woff2'); font-weight: 600 800; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Serif"; src: url('/fonts/InstrumentSerif-Regular.ttf') format('truetype'); font-display: swap; }
 :root{
   --navy:#071B2B; --teal:#167D8D; --aqua:#B9E4E8; --grey:#EEEEEE; --coral:#FF8A7A;

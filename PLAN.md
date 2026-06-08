@@ -30,7 +30,7 @@ at query time; slot bookings and date-range bookings on one engine; lifecycle
 (held/confirmed/cancelled/completed/no_show/expired); atomic reschedule; idempotency keys; block-outs
 as `kind='block'`; naive vs correct paths.
 **P1**: pooled "any available"; recurring series across DST; guest booking via hashed token;
-ICS feed + .ics download; utilisation report; transactional outbox + Mailpit.
+ICS feed + .ics download; transactional outbox + Mailpit.
 **P2**: drag-to-reschedule; embeddable widget; PWA manifest.
 **Out**: payments/Stripe, two-way calendar sync, teams/orgs/SSO/workflows, multi-vendor marketplace,
 seat-count capacity (documented limit), memberships/coupons/pricing, waitlist, i18n, native apps.
@@ -38,7 +38,7 @@ Note: the pending profile skill swap adds `Stripe API`; this project does not ba
 
 ## UI decisions
 - No command search. No "Prove" section in the product.
-- Sidebar: Operate (Calendar, Resources, Services), Manage (Reports, Audit log), Settings.
+- Sidebar: Operate (Calendar, Resources, Services), Manage (Users, Audit log), Settings. No Reports section.
 - `npm run prove` runs concurrency, DST, authz matrix, audit-chain tamper, erasure and volume checks,
   prints results and writes `docs/evidence/<date>/` (JSON + static `index.html`, same theme).
   Trade-off: no live clickable race in the app; screenshot comes from the report, video from a
@@ -76,14 +76,13 @@ constraint, concurrency test first | 4 availability query + indexes via EXPLAIN 
 Steps 1 to 6 are independent of the design.
 
 ## Open items
-- Satoshi font files (Fontshare blocked download here): add to `/fonts`.
 - Guest-token booking, no customer accounts: confirm.
 - Stripe: keep off the profile, or add a test-mode deposit phase?
 - `#FF8A7A` status colour is an addition to the four brand colours: confirm.
 - Hidden `/demo` race route: yes or no.
 
 ## Package contents
-- `design/screens/`: themed screens (calendar, reports, public booking, theme spec, proof report)
+- `design/screens/`: themed screens (calendar, public booking, theme spec, proof report)
 - `design/wireframes-v0/`: first grayscale wireframes (superseded, layout only)
 - `design/source/`: `theme.html` (renders all frames) + Instrument Serif
 - `design/tokens.css`: theme tokens

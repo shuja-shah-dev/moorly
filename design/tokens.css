@@ -1,4 +1,4 @@
-/* Theme tokens. Satoshi must be self-hosted: download from fontshare.com (free licence) into /fonts */
+/* Theme tokens. Satoshi is self-hosted in /public/fonts (Fontshare free licence). */
 :root{
   --navy:#071B2B; --teal:#167D8D; --aqua:#B9E4E8; --grey:#EEEEEE;
   --coral:#FF8A7A; /* status only (conflict/error). Not in the original four. Light mode: #B3382C */
