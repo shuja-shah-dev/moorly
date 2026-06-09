@@ -11,6 +11,14 @@ export function zonedStart(date, tz) {
   t = guess - offsetMin(tz, t) * 60000;
   return t;
 }
+// The instant at which the wall clock in `tz` reads `date` + `minutes` after midnight (DST-aware, like zonedStart).
+export function zonedInstant(date, minutes, tz) {
+  const [y, m, d] = date.split('-').map(Number), guess = Date.UTC(y, m - 1, d, 0, minutes);
+  let t = guess - offsetMin(tz, guess) * 60000;
+  t = guess - offsetMin(tz, t) * 60000;
+  return t;
+}
+export const fmtMinutes = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 export const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
 export const browserTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const today = (tz = browserTz()) => localDate(tz, Date.now());

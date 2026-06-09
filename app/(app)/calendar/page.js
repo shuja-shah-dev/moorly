@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import Icon from '../../lib/icons';
-import { addDays, hhmm, localDate, localMinutes, prettyDate, today, weekStart, zonedStart } from '../../lib/time';
+import { addDays, fmtMinutes, hhmm, localDate, localMinutes, prettyDate, today, weekStart, zonedInstant, zonedStart } from '../../lib/time';
 import { useCrumbs, useShell } from '../shell';
 
 const HOUR = 64;
@@ -14,7 +14,8 @@ export default function Calendar() {
   const [resources, setResources] = useState([]), [pick, setPick] = useState(null), [ready, setReady] = useState(false);
   const [bookings, setBookings] = useState({}), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [creating, setCreating] = useState(false), [selected, setSelected] = useState(null);
-  const scroller = useRef(null);
+  const scroller = useRef(null), colRefs = useRef([]), dragRef = useRef(null);
+  const [drag, setDrag] = useState(null);
 
   useCrumbs(['Calendar', view === 'day' ? prettyDate(date) : `Week of ${prettyDate(weekStart(date))}`]);
 
@@ -52,6 +53,43 @@ export default function Calendar() {
   };
   useEffect(() => { if (!drawer) setSelected(null); }, [drawer]);
 
+  // Drag to reschedule: vertical = time (15 min steps), horizontal = day in week view. Day view columns are different
+  // resources and a booking cannot change resource, so it only moves in time there. A press that barely moves is a click.
+  function startDrag(ev, b, c, ci) {
+    if (ev.button !== 0) return;
+    const s = Date.parse(b.startsAt), e = Date.parse(b.endsAt);
+    dragRef.current = { x: ev.clientX, y: ev.clientY, b, c, ci, startMin: localMinutes(c.res.tz, s), dur: Math.round((e - s) / 60000), moved: false, min: null, to: ci,
+      movable: can.write && (b.status === 'held' || b.status === 'confirmed') };
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+  }
+  function moveDrag(ev) {
+    const st = dragRef.current;
+    if (!st || !st.movable || (!st.moved && Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 6)) return;
+    st.moved = true;
+    st.min = Math.max(0, Math.min(1440 - st.dur, Math.round((st.startMin + ((ev.clientY - st.y) / HOUR) * 60) / 15) * 15));
+    if (view === 'week') { const i = colRefs.current.findIndex((el) => el && ev.clientX >= el.getBoundingClientRect().left && ev.clientX < el.getBoundingClientRect().right); if (i >= 0) st.to = i; }
+    setDrag({ id: st.b.id, min: st.min, from: st.ci, to: st.to, w: colRefs.current[0]?.getBoundingClientRect().width ?? 0 });
+  }
+  async function endDrag() {
+    const st = dragRef.current; dragRef.current = null; setDrag(null);
+    if (!st) return;
+    if (!st.moved) return show(st.b, st.c.res);
+    const day = cols[st.to].day, start = zonedInstant(day, st.min, st.c.res.tz), end = start + st.dur * 60000;
+    if (start === Date.parse(st.b.startsAt)) return;
+    const r = await api(`/api/bookings/${st.b.id}/reschedule`, { method: 'POST', body: { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() } });
+    if (r.ok) notify(`Moved to ${fmtMinutes(st.min)}`); else notify(errorText(r), true);
+    load();
+  }
+  const cancelDrag = () => { dragRef.current = null; setDrag(null); };
+  function keyMove(ev, b, c) { // keyboard route: Alt + Up/Down moves a focused booking by 15 minutes
+    if (!ev.altKey || !can.write || !['ArrowUp', 'ArrowDown'].includes(ev.key) || !['held', 'confirmed'].includes(b.status)) return;
+    ev.preventDefault();
+    const s = Date.parse(b.startsAt) + (ev.key === 'ArrowUp' ? -15 : 15) * 60000;
+    api(`/api/bookings/${b.id}/reschedule`, { method: 'POST', body: { startsAt: new Date(s).toISOString(), endsAt: new Date(s + (Date.parse(b.endsAt) - Date.parse(b.startsAt))).toISOString() } })
+      .then((r) => { if (r.ok) notify('Moved 15 min ' + (ev.key === 'ArrowUp' ? 'earlier' : 'later')); else notify(errorText(r), true); load(); });
+  }
+  useEffect(() => { const h = (e) => e.key === 'Escape' && cancelDrag(); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+
   const gridCols = `64px repeat(${Math.max(cols.length, 1)}, minmax(150px, 1fr))`;
   const nowTz = cols[0]?.res.tz;
   return (
@@ -75,21 +113,27 @@ export default function Calendar() {
         </div>
         <div className="cal-body" style={{ gridTemplateColumns: gridCols }}>
           <div className="cal-hours">{Array.from({ length: 24 }, (_, h) => <div key={h}>{String(h).padStart(2, '0')}:00</div>)}</div>
-          {cols.map((c) => {
+          {cols.map((c, ci) => {
             const list = (bookings[c.res.id] ?? []).filter((b) => localDate(c.res.tz, Date.parse(b.startsAt)) === c.day);
             const isToday = nowTz && c.day === localDate(c.res.tz, Date.now());
             return (
-              <div className="cal-col" key={c.key} style={{ height: 24 * HOUR }}>
+              <div className="cal-col" key={c.key} ref={(el) => (colRefs.current[ci] = el)} style={{ height: 24 * HOUR }}>
                 {isToday && <div className="now" style={{ top: (localMinutes(c.res.tz, Date.now()) / 60) * HOUR }} data-tip="Now" />}
                 {list.map((b) => {
-                  const s = Date.parse(b.startsAt), e = Date.parse(b.endsAt), top = (localMinutes(c.res.tz, s) / 60) * HOUR, h = Math.max(((e - s) / 3_600_000) * HOUR, 26);
+                  const s = Date.parse(b.startsAt), e = Date.parse(b.endsAt), h = Math.max(((e - s) / 3_600_000) * HOUR, 26);
+                  const dragging = drag?.id === b.id, movable = can.write && (b.status === 'held' || b.status === 'confirmed');
+                  const top = ((dragging ? drag.min : localMinutes(c.res.tz, s)) / 60) * HOUR;
+                  const shown = dragging ? `${fmtMinutes(drag.min)}–${fmtMinutes(drag.min + Math.round((e - s) / 60000))}` : `${hhmm(c.res.tz, s)}–${hhmm(c.res.tz, e)}`;
                   const buf = ((Date.parse(b.blockedUntil) - e) / 3_600_000) * HOUR;
                   const tip = b.status === 'held' ? 'Held. It releases by itself if nobody confirms it.' : undefined;
                   return (
                     <div key={b.id}>
-                      <button className={`bk ${b.status}${b.kind === 'block' ? ' blockout' : ''}${selected === b.id ? ' sel' : ''}${h < 46 ? ' short' : ''}`} style={{ top, height: h }} onClick={() => show(b, c.res)} data-tip={tip}
+                      <button className={`bk ${b.status}${b.kind === 'block' ? ' blockout' : ''}${selected === b.id ? ' sel' : ''}${h < 46 ? ' short' : ''}${movable ? ' movable' : ''}${dragging ? ' dragging' : ''}`}
+                        style={{ top, height: h, transform: dragging && drag.w ? `translateX(${(drag.to - drag.from) * drag.w}px)` : undefined }}
+                        onPointerDown={(ev) => startDrag(ev, b, c, ci)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag} onKeyDown={(ev) => keyMove(ev, b, c)}
+                        onKeyUp={(ev) => (ev.key === 'Enter' || ev.key === ' ') && show(b, c.res)} data-tip={movable && !dragging ? (tip ? tip + ' Drag to move it.' : 'Drag to reschedule. Alt + arrow keys move it 15 min.') : tip}
                         aria-label={`${b.kind === 'block' ? 'Block-out' : 'Booking'} ${hhmm(c.res.tz, s)} to ${hhmm(c.res.tz, e)}, ${STATUS[b.status]}`}>
-                        <b>{b.kind === 'block' ? 'Blocked' : STATUS[b.status]}</b><span className="tnum">{hhmm(c.res.tz, s)}–{hhmm(c.res.tz, e)}</span>
+                        <b>{b.kind === 'block' ? 'Blocked' : STATUS[b.status]}</b><span className="tnum">{shown}</span>
                       </button>
                       {buf > 1 && b.status !== 'cancelled' && <div className="buf" style={{ top: top + h, height: buf }} data-tip={`${Math.round(buf / HOUR * 60)} min turnaround. Nobody can book this time.`} />}
                     </div>
