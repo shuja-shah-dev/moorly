@@ -35,7 +35,7 @@ const book = (as, extra = {}, headers) => call('bookings.create', { as, body: { 
 test('authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)', async () => {
   const ALLOW = { // written out by hand on purpose; a new route has to be added here
     'resources.list': 'vsa', 'resources.create': 'a', 'bookings.list': 'vsa', 'bookings.create': 'sa',
-    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'auth.me': 'vsa', 'services.list': 'vsa', 'availability.get': 'vsa', 'audit.list': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
+    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'users.list': 'a', 'users.create': 'a', 'users.update': 'a', 'auth.password': 'vsa', 'auth.me': 'vsa', 'services.list': 'vsa', 'availability.get': 'vsa', 'audit.list': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
   };
   assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login', 'auth.logout'].sort());
   assert.deepEqual(Object.keys(POLICY).sort(), Object.keys(H).sort());
@@ -179,11 +179,11 @@ test('lifecycle: completed and no_show only after the start time; only from conf
   assert.deepEqual(rows.map((r) => r.status), ['completed', 'no_show']);
 });
 
-test('least privilege: the app role cannot create users, change a role or swap a password hash', async () => {
+test('least privilege: the app role cannot rewrite emails or remove users, and the last admin is protected by the database', async () => {
   const app = new pg.Client(db.appUrl); await app.connect();
-  await assert.rejects(app.query(`UPDATE app_user SET role = 'admin'`), { code: '42501' });
-  await assert.rejects(app.query(`UPDATE app_user SET password_hash = 'x'`), { code: '42501' });
-  await assert.rejects(app.query(`INSERT INTO app_user (email, password_hash, role) VALUES ('evil@x', 'x', 'admin')`), { code: '42501' });
+  await assert.rejects(app.query(`UPDATE app_user SET email = 'x@y.z'`), { code: '42501' });
+  await assert.rejects(app.query('TRUNCATE app_user'), { code: '42501' });
+  await assert.rejects(app.query(`UPDATE app_user SET role = 'viewer' WHERE email = 'admin@test.local'`), { code: '23514' });
   await app.query(`UPDATE app_user SET failed_logins = failed_logins WHERE false`); // the lockout counters stay writable
   await app.end();
 });

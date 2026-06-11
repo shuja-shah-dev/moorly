@@ -15,9 +15,10 @@ const digest = (r, prev) => createHmac('sha256', env().auditKey).update([
 ].join('\x1f')).digest('hex');
 
 // Call inside withResourceLock(resourceId): the lock is what keeps seq gap-free and the chain linear.
-export async function appendAudit(c, { resourceId, actorId = null, action, entity, entityId = null, payload = {} }) {
+// resourceId null = the system chain (user and sign-in events), written under advisory lock 0.
+export async function appendAudit(c, { resourceId = null, actorId = null, action, entity, entityId = null, payload = {} }) {
   const { rows: [last] } = await c.query(
-    'SELECT seq, hash FROM audit_log WHERE resource_id = $1 ORDER BY seq DESC LIMIT 1', [resourceId]);
+    'SELECT seq, hash FROM audit_log WHERE resource_id IS NOT DISTINCT FROM $1 ORDER BY seq DESC LIMIT 1', [resourceId]);
   const row = {
     resource_id: resourceId, seq: (last?.seq ?? 0) + 1, actor_id: actorId, action, entity,
     entity_id: entityId, payload, created_at: new Date(),
@@ -31,7 +32,7 @@ export async function appendAudit(c, { resourceId, actorId = null, action, entit
 
 // ponytail: deleting the newest rows leaves a valid chain; external anchoring of the head hash closes that (plan P2).
 export async function verifyAudit(db, resourceId) {
-  const { rows } = await db.query('SELECT * FROM audit_log WHERE resource_id = $1 ORDER BY seq', [resourceId]);
+  const { rows } = await db.query('SELECT * FROM audit_log WHERE resource_id IS NOT DISTINCT FROM $1 ORDER BY seq', [resourceId]);
   let prev = GENESIS;
   for (const [i, r] of rows.entries()) {
     if (r.seq !== i + 1) return { ok: false, brokenAtSeq: i + 1, reason: 'missing row' };

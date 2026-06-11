@@ -18,7 +18,7 @@ export function useCrumbs(list) {
 
 const NAV = [
   { group: 'Operate', items: [['/calendar', 'Calendar', 'calendar'], ['/resources', 'Resources', 'grid'], ['/services', 'Services', 'tag']] },
-  { group: 'Manage', items: [['/audit', 'Audit log', 'shield']] },
+  { group: 'Manage', admin: true, items: [['/users', 'Users', 'users'], ['/audit', 'Audit log', 'shield']] },
 ];
 
 export default function Shell({ children }) {
@@ -57,7 +57,7 @@ export default function Shell({ children }) {
       <div className="shell">
         <aside className={`sidebar glass${collapsed ? ' collapsed' : ''}`} style={{ width: collapsed ? 84 : width }} aria-label="Main">
           <div className="brand"><span className="logo"><Icon name="wave" /></span><span className="label">Moorly</span></div>
-          {NAV.map((g) => (
+          {NAV.filter((g) => !g.admin || user.role === 'admin').map((g) => (
             <div key={g.group}>
               <div className="group">{g.group}</div>
               {g.items.map(([href, label, icon]) => (

@@ -1,5 +1,6 @@
 import { AppError, getPool } from '../lib/db.js';
-import { authenticate, login, logout } from '../lib/auth.js';
+import { authenticate, login, logout, sha256, tokenOf } from '../lib/auth.js';
+import * as us from '../lib/users.js';
 import { verifyAudit } from '../lib/audit.js';
 import * as bk from '../lib/booking.js';
 import * as av from '../lib/availability.js';
@@ -12,6 +13,10 @@ export const POLICY = {
   'services.list': ['admin', 'staff', 'viewer'],
   'availability.get': ['admin', 'staff', 'viewer'],
   'audit.list': ['admin'],
+  'users.list': ['admin'],
+  'users.create': ['admin'],
+  'users.update': ['admin'],
+  'auth.password': ['admin', 'staff', 'viewer'],
   'resources.list': ['admin', 'staff', 'viewer'],
   'resources.create': ['admin'],
   'bookings.list': ['admin', 'staff', 'viewer'],
@@ -87,8 +92,8 @@ export const H = {
   'bookings.reschedule': route('bookings.reschedule', async (req, { user, params }) =>
     json(200, await bk.rescheduleBooking(params.id, await body(req), user))),
   'audit.verify': route('audit.verify', async (_, { params }) => {
-    if (!/^\d+$/.test(params.id)) throw new AppError(404, 'not_found');
-    return json(200, await verifyAudit(getPool(), params.id));
+    if (!/^(\d+|system)$/.test(params.id)) throw new AppError(404, 'not_found');
+    return json(200, await verifyAudit(getPool(), params.id === 'system' ? null : params.id));
   }),
   'services.create': route('services.create', async (req, { params }) => json(201, await av.createService(params.id, await body(req)))),
   'availability.set': route('availability.set', async (req, { user, params }) => json(200, await av.setAvailability(params.id, await body(req), user))),
@@ -104,10 +109,14 @@ export const H = {
   'services.list': route('services.list', async (req) => json(200, await av.listServices(new URL(req.url).searchParams.get('resourceId')))),
   'availability.get': route('availability.get', async (_, { params }) => json(200, await av.getAvailability(params.id))),
   'audit.list': route('audit.list', async (req, { params }) => {
-    if (!/^\d+$/.test(params.id)) throw new AppError(404, 'not_found');
+    if (!/^(\d+|system)$/.test(params.id)) throw new AppError(404, 'not_found');
     const limit = Math.min(Math.max(Number(new URL(req.url).searchParams.get('limit')) || 100, 1), 500);
     const { rows } = await getPool().query(
-      `SELECT seq, created_at, actor_id, action, entity, entity_id, payload, left(hash, 12) AS hash FROM audit_log WHERE resource_id = $1 ORDER BY seq DESC LIMIT $2`, [params.id, limit]);
+      `SELECT seq, created_at, actor_id, action, entity, entity_id, payload, left(hash, 12) AS hash FROM audit_log WHERE resource_id IS NOT DISTINCT FROM $1 ORDER BY seq DESC LIMIT $2`, [params.id === 'system' ? null : params.id, limit]);
     return json(200, rows.map((r) => ({ seq: r.seq, at: r.created_at.toISOString(), actorId: r.actor_id, action: r.action, entity: r.entity, entityId: r.entity_id, payload: r.payload, hash: r.hash })));
   }),
+  'users.list': route('users.list', async () => json(200, await us.listUsers())),
+  'users.create': route('users.create', async (req, { user }) => json(201, await us.createUser(await body(req), user))),
+  'users.update': route('users.update', async (req, { user, params }) => json(200, await us.updateUser(params.id, await body(req), user))),
+  'auth.password': route('auth.password', async (req, { user }) => json(200, await us.changeOwnPassword(user, sha256(tokenOf(req)), await body(req)))),
 };

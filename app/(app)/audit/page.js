@@ -7,7 +7,7 @@ export default function Audit() {
   useCrumbs(['Audit log']);
   const { user } = useShell();
   const [resources, setResources] = useState([]), [rid, setRid] = useState(''), [verify, setVerify] = useState(null), [rows, setRows] = useState(null), [error, setError] = useState('');
-  useEffect(() => { if (user.role === 'admin') api('/api/resources').then((r) => { if (r.ok) { setResources(r.data); setRid(r.data[0]?.id ?? ''); } }); }, [user.role]);
+  useEffect(() => { if (user.role === 'admin') api('/api/resources').then((r) => { if (r.ok) { setResources(r.data); setRid('system'); } }); }, [user.role]);
   useEffect(() => {
     if (!rid) return; setVerify(null); setRows(null); setError('');
     api(`/api/resources/${rid}/audit/verify`).then((r) => setVerify(r.ok ? r.data : null));
@@ -18,7 +18,7 @@ export default function Audit() {
     <section className="panel glass scroll">
       <div className="toolbar">
         <h2 className="serif" style={{ fontSize: 40 }}>Audit log</h2><span className="grow" />
-        <select className="input" style={{ width: 240 }} value={rid} onChange={(e) => setRid(e.target.value)} aria-label="Resource">{resources.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+        <select className="input" style={{ width: 240 }} value={rid} onChange={(e) => setRid(e.target.value)} aria-label="Resource"><option value="system">System: users and sign-ins</option>{resources.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
         {verify && <span className={`chip ${verify.ok ? 'ok' : 'err'}`} data-tip="Each entry is hash-chained to the one before it. Verification recomputes every link and names the first row that does not match."><i />{verify.ok ? `Chain verified · ${verify.rows} entries` : `Broken at entry #${verify.brokenAtSeq}: ${verify.reason}`}</span>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}

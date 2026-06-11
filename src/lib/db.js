@@ -20,6 +20,7 @@ export async function withResourceLock(resourceId, fn) {
   } catch (e) {
     await c.query('ROLLBACK').catch(() => {});
     if (e.code === '23P01') throw new AppError(409, 'slot_taken', 'that time is already booked');
+    if (e.code === '23514' && /active admin/.test(e.message)) throw new AppError(409, 'last_admin', 'at least one active admin must remain');
     if (e.code === '23505') throw new AppError(409, 'duplicate', 'duplicate key');
     throw e;
   } finally {
