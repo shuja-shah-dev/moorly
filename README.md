@@ -28,7 +28,7 @@ git clone https://github.com/shuja-shah-dev/moorly.git && cd moorly
 cp .env.example .env
 ```
 
-Edit `.env`: replace every `change-me...` value. `AUDIT_HMAC_KEY` needs 32+ random characters
+Edit `.env`: replace every `change-me...` value. `FIELD_ENC_KEY` needs exactly 64 hex characters (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). `AUDIT_HMAC_KEY` needs 32+ random characters
 (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). The same password must appear in
 `POSTGRES_PASSWORD` and `ADMIN_DATABASE_URL`, and `APP_DB_PASSWORD` in `DATABASE_URL`. The app and `db:setup` refuse to start with the placeholders.
 
@@ -66,11 +66,19 @@ Browse the tables with `docker compose --profile tools up -d adminer` and open h
 
 Next.js app router, plain CSS from `design/tokens.css`, no UI library. Type is Satoshi (self-hosted, Fontshare Free Font License) and Instrument Serif. Times on the calendar are shown in each resource's own timezone, and the booking drawer also shows your zone. `npm run dev` is slow on a 2-core machine; for demos use `npm run build && npm start`.
 
+## Public booking
+
+An admin turns on **Let customers book this resource online** in Resources. The page is `/book/<resource id>`: pick a service, a day and a time (shown in the guest's own timezone), hold it for 10 minutes, then confirm with a name and email. The guest gets a private link, `/b/<token>`, to view or cancel without an account.
+
+- Only times the availability query offers can be held, and a resource that is not switched on is a plain 404.
+- Names and emails are stored AES-256-GCM encrypted (`FIELD_ENC_KEY`, 32 bytes, with the booking id and field name bound in as authenticated data), never appear in lists, logs or the audit trail, and are decrypted only for staff in the booking drawer.
+- Only a SHA-256 of the link token is stored. Holds are rate limited per client (8 per 10 minutes) and capped at 20 live holds per resource. With `TRUST_PROXY=0` all public clients share one bucket, so set `TRUST_PROXY=1` behind your own proxy.
+
 ## API (JSON)
 
 `POST /api/auth/login` · `GET|POST /api/resources` · `PUT /api/resources/:id/availability` · `POST /api/resources/:id/services` ·
 `GET /api/availability?resourceId&from&to&(serviceId|durationMinutes)` · `GET|POST /api/bookings` ·
-`POST /api/bookings/:id/(confirm|cancel|reschedule|complete|no-show)` (the last two only after the start time) · `GET /api/resources/:id/audit/verify` · `GET /api/resources/:id/audit` · `GET|PUT /api/resources/:id/availability` · `GET /api/services` · `GET /api/auth/me` · `POST /api/auth/logout`
+`POST /api/bookings/:id/(confirm|cancel|reschedule|complete|no-show)` (the last two only after the start time) · `GET /api/resources/:id/audit/verify` (`:id` can be `system`) · `PATCH /api/resources/:id` · `GET /api/bookings/:id` · `GET|POST /api/users` · `PATCH /api/users/:id` · `POST /api/auth/password` · `GET /api/resources/:id/audit` · `GET|PUT /api/resources/:id/availability` · `GET /api/services` · `GET /api/auth/me` · `POST /api/auth/logout`
 
 ## Alignment with ISO/IEC 27001:2022 Annex A
 
@@ -78,18 +86,19 @@ Moorly implements technical controls aligned to ISO/IEC 27001:2022 Annex A. It i
 
 | Annex A | Done | Not done yet |
 |---|---|---|
-| 8.15 Logging | hash-chained audit log, tamper test | logins are not audited; deleting the newest rows is undetectable until the head hash is anchored outside the database |
+| 8.15 Logging | hash-chained audit logs (one per resource, one for users and sign-ins), tamper tests, sign-ins and lockouts recorded | deleting the newest rows is undetectable until the head hash is anchored outside the database |
 | 5.15 / 8.3 Access | deny-by-default roles, least-privilege database role, role x endpoint test | |
-| 8.5 Authentication | argon2id, lockout, rate limit | TOTP |
+| 8.5 Authentication | argon2id, lockout, rate limit, 12-character minimum, sessions end on password change or disable | TOTP |
 | 8.9 Configuration | environment validated at boot, placeholder secrets refused | non-root container, pinned image digests |
-| 8.24 Cryptography, 8.10 erasure, 8.8 scanning, 8.13 backup | | all still to do |
+| 8.24 Cryptography | AES-256-GCM for guest name and email, key checked at boot | key rotation, crypto-shredding for erasure |
+| 8.10 erasure, 8.8 scanning, 8.13 backup | | all still to do |
 
 ## Known limits
 
-- The UI covers sign-in, a day/week calendar with a booking drawer (confirm, reschedule, cancel, complete, no-show), new bookings from free slots, resources with opening hours and services, the audit log with chain verification, and a light/dark theme. Not built yet: a public booking page for customers (needs the guest-token design), customer records, drag-to-reschedule, user management.
+- The UI covers sign-in, a day/week calendar with drag-to-reschedule and a booking drawer (confirm, reschedule, cancel, complete, no-show), new bookings from free slots, resources with opening hours, services and a public-booking switch, user management (roles, disable, password reset), the audit log (per resource and a system log for users and sign-ins), a public booking page for customers, and light/dark themes. Not built yet: customer records beyond the guest's name and email, a user-facing way to list a customer's bookings, email notifications.
 - No payments, calendar sync, teams or seat-count capacity.
 - Seeded rows skip the audit chain (they are fixtures).
 - Login rate limit: 10 attempts a minute per client IP when `TRUST_PROXY=1`, otherwise per email (a spoofed header cannot dodge it). The counter is in memory, per process.
-- The app database role cannot create users or change roles or password hashes (migration 0005); users are created by `npm run db:setup`.
+- The app database role can create users and change a user's role, status and password hash only through the admin API; it cannot rewrite an email or remove a user, and the database refuses to demote or disable the last active admin (migrations 0005, 0006). The first admin is created by `npm run db:setup`.
 - The 12-month availability query probes the exclusion index once per candidate slot; see `bench/results.md` for what that costs on this hardware.
 - Source is plain JavaScript for now.

@@ -47,7 +47,7 @@ function NewResource({ done }) {
 }
 
 function ResourceEditor({ res, admin, notify }) {
-  const [week, setWeek] = useState(null), [exceptions, setExceptions] = useState([]), [services, setServices] = useState([]), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [pub, setPub] = useState(!!res.publicBooking), [week, setWeek] = useState(null), [exceptions, setExceptions] = useState([]), [services, setServices] = useState([]), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const loadAll = useCallback(async () => {
     const [a, s] = await Promise.all([api(`/api/resources/${res.id}/availability`), api(`/api/services?resourceId=${res.id}`)]);
     if (a.ok) {
@@ -76,6 +76,16 @@ function ResourceEditor({ res, admin, notify }) {
     <>
       <h2 className="serif" style={{ fontSize: 40 }}>{res.name}</h2>
       <div className="muted">{res.tz} · buffer {res.bufferMinutes} min</div>
+      <h3 style={{ marginTop: 10 }}>Public booking page</h3>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <input type="checkbox" checked={pub} disabled={!admin} onChange={async (e) => {
+          const on = e.target.checked, r = await api(`/api/resources/${res.id}`, { method: 'PATCH', body: { publicBooking: on } });
+          if (r.ok) { setPub(on); res.publicBooking = on; notify(on ? 'Public booking is on' : 'Public booking is off'); } else setErr(errorText(r));
+        }} />
+        Let customers book this resource online
+      </label>
+      {pub && <input className="input" readOnly aria-label="Public booking link" value={`${typeof window === 'undefined' ? '' : window.location.origin}/book/${res.id}`} onFocus={(e) => e.target.select()} />}
+      {pub && !services.length && <p className="muted small">Add at least one service below, or the page has nothing to offer.</p>}
       <h3 style={{ marginTop: 10 }}>Opening hours <span className="muted small">(local time)</span></h3>
       {!week ? <p className="muted">Loading…</p> : (
         <div className="hours">{DAYS.map((d, i) => (

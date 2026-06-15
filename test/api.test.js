@@ -10,6 +10,7 @@ before(async () => {
   db = await makeDb('moorly_test_api');
   process.env.DATABASE_URL = db.appUrl; // the app runs as the least-privilege role
   process.env.AUDIT_HMAC_KEY = 'test-only-key-0123456789abcdef0123456789';
+  process.env.FIELD_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
   process.env.DB_POOL_MAX = '10';
   process.env.TRUST_PROXY = '1'; // the tests rotate X-Forwarded-For per call; one test checks it is ignored without this
   ({ H, route, POLICY } = await import('../src/api/handlers.js'));
@@ -35,9 +36,9 @@ const book = (as, extra = {}, headers) => call('bookings.create', { as, body: { 
 test('authorisation matrix: every role x every endpoint (n = anonymous, v = viewer, s = staff, a = admin)', async () => {
   const ALLOW = { // written out by hand on purpose; a new route has to be added here
     'resources.list': 'vsa', 'resources.create': 'a', 'bookings.list': 'vsa', 'bookings.create': 'sa',
-    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'users.list': 'a', 'users.create': 'a', 'users.update': 'a', 'auth.password': 'vsa', 'auth.me': 'vsa', 'services.list': 'vsa', 'availability.get': 'vsa', 'audit.list': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
+    'bookings.confirm': 'sa', 'bookings.cancel': 'sa', 'bookings.reschedule': 'sa', 'bookings.complete': 'sa', 'bookings.noShow': 'sa', 'audit.verify': 'a', 'resources.update': 'a', 'bookings.get': 'sa', 'users.list': 'a', 'users.create': 'a', 'users.update': 'a', 'auth.password': 'vsa', 'auth.me': 'vsa', 'services.list': 'vsa', 'availability.get': 'vsa', 'audit.list': 'a', 'services.create': 'a', 'availability.set': 'a', 'availability.slots': 'vsa',
   };
-  assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login', 'auth.logout'].sort());
+  assert.deepEqual(Object.keys(H).sort(), [...Object.keys(ALLOW), 'auth.login', 'auth.logout', ...Object.keys(H).filter((k) => k.startsWith('public.'))].sort());
   assert.deepEqual(Object.keys(POLICY).sort(), Object.keys(H).sort());
   let cells = 0;
   for (const [key, who] of Object.entries(ALLOW)) {

@@ -1,6 +1,7 @@
 import { AppError, getPool } from '../lib/db.js';
 import { authenticate, login, logout, sha256, tokenOf } from '../lib/auth.js';
 import * as us from '../lib/users.js';
+import * as pb from '../lib/public.js';
 import { verifyAudit } from '../lib/audit.js';
 import * as bk from '../lib/booking.js';
 import * as av from '../lib/availability.js';
@@ -17,6 +18,14 @@ export const POLICY = {
   'users.create': ['admin'],
   'users.update': ['admin'],
   'auth.password': ['admin', 'staff', 'viewer'],
+  'resources.update': ['admin'],
+  'bookings.get': ['admin', 'staff'],
+  'public.resource': null,
+  'public.slots': null,
+  'public.hold': null,
+  'public.get': null,
+  'public.confirm': null,
+  'public.cancel': null,
   'resources.list': ['admin', 'staff', 'viewer'],
   'resources.create': ['admin'],
   'bookings.list': ['admin', 'staff', 'viewer'],
@@ -55,22 +64,24 @@ export function route(key, fn) {
 }
 
 // ponytail: in-memory, per process; use a shared store if the app runs on more than one instance.
-// X-Forwarded-For is only believed when TRUST_PROXY=1 (a proxy you run sets it). Otherwise one shared bucket,
-// so rotating the header cannot dodge the limit (the bucket is then per email, so one noisy account cannot lock out everyone else). Empty buckets are dropped and the map is capped.
+// X-Forwarded-For is only believed when TRUST_PROXY=1 (a proxy you run sets it, so the last entry is its). Otherwise everyone shares
+// one bucket per kind of request (login uses the email instead), so rotating the header cannot dodge a limit.
+// Empty buckets are dropped and the map is capped.
 const hits = new Map();
-const limited = (req, email) => {
-  const ip = process.env.TRUST_PROXY === '1' ? req.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'direct' : `email:${String(email).toLowerCase()}`;
-  const now = Date.now(), recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
+const rate = (bucket, key, max, windowMs) => {
+  const k = `${bucket}|${key}`, now = Date.now(), recent = (hits.get(k) ?? []).filter((t) => now - t < windowMs);
   recent.push(now);
-  hits.delete(ip); hits.set(ip, recent); // re-insert keeps the oldest keys first
+  hits.delete(k); hits.set(k, recent); // re-insert keeps the oldest keys first
   if (hits.size > 10_000) hits.delete(hits.keys().next().value);
-  return recent.length > 10;
+  if (recent.length > max) throw new AppError(429, 'rate_limited');
 };
+const client = (req, fallback = 'direct') =>
+  process.env.TRUST_PROXY === '1' ? req.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'direct' : fallback;
 
 export const H = {
   'auth.login': route('auth.login', async (req) => {
     const b = await body(req);
-    if (limited(req, b.email)) throw new AppError(429, 'rate_limited');
+    rate('login', client(req, `email:${String(b.email).toLowerCase()}`), 10, 60_000);
     const s = await login(String(b.email ?? ''), b.password);
     const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
     return json(200, { user: s.user, token: s.token }, {
@@ -119,4 +130,15 @@ export const H = {
   'users.create': route('users.create', async (req, { user }) => json(201, await us.createUser(await body(req), user))),
   'users.update': route('users.update', async (req, { user, params }) => json(200, await us.updateUser(params.id, await body(req), user))),
   'auth.password': route('auth.password', async (req, { user }) => json(200, await us.changeOwnPassword(user, sha256(tokenOf(req)), await body(req)))),
+  'resources.update': route('resources.update', async (req, { user, params }) => json(200, await bk.setPublicBooking(params.id, await body(req), user))),
+  'bookings.get': route('bookings.get', async (_, { params }) => json(200, await bk.getBooking(params.id))),
+  'public.resource': route('public.resource', async (req, { params }) => { rate('pub-read', client(req), 120, 60_000); return json(200, await pb.publicResource(params.id)); }),
+  'public.slots': route('public.slots', async (req) => {
+    rate('pub-read', client(req), 120, 60_000);
+    return json(200, await pb.publicSlots(Object.fromEntries(new URL(req.url).searchParams)));
+  }),
+  'public.hold': route('public.hold', async (req) => { rate('pub-hold', client(req), 8, 600_000); return json(201, await pb.createHold(await body(req))); }),
+  'public.get': route('public.get', async (req, { params }) => { rate('pub-read', client(req), 120, 60_000); return json(200, await pb.getGuestBooking(params.token)); }),
+  'public.confirm': route('public.confirm', async (req, { params }) => { rate('pub-confirm', client(req), 20, 600_000); return json(200, await pb.confirmGuest(params.token, await body(req))); }),
+  'public.cancel': route('public.cancel', async (req, { params }) => { rate('pub-confirm', client(req), 20, 600_000); return json(200, await pb.cancelGuest(params.token)); }),
 };

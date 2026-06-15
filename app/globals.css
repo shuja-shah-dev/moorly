@@ -170,3 +170,15 @@ td{padding:12px;border-top:1px solid var(--hair);vertical-align:top} td.hash{fon
 .light .modal.glass,.light .drawer.glass,.light .menu.glass{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .bk.movable{cursor:grab;touch-action:none;user-select:none}
 .bk.dragging{cursor:grabbing;z-index:20;box-shadow:0 14px 40px rgba(0,0,0,.35);outline:2px solid var(--accent);transition:none}
+
+/* public booking card (reference: design/screens/3-public-booking-light.png) */
+.pub{width:min(1180px,100%);display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.35fr) minmax(240px,1fr);gap:44px;padding:48px;border-radius:44px}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.dow{font-size:12px;letter-spacing:.09em;text-align:center;color:var(--text3);padding:6px 0}
+.day{aspect-ratio:1.15;border-radius:22px;border:0;background:var(--chip);font-size:18px;font-weight:700;color:var(--text)}
+.day:hover:not([disabled]){filter:brightness(.96)}
+.day.on{background:var(--navy);color:var(--grey)}
+.day[disabled]{background:transparent;color:var(--text3);cursor:not-allowed;font-weight:500}
+.slotcol{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow:auto;padding-right:4px}
+.slotcol .slot{padding:14px 0;border-radius:var(--r-md);font-size:17px}
+@media (max-width:1000px){.pub{grid-template-columns:1fr;padding:28px;gap:24px}.pub>section[style]{grid-column:auto!important}}

@@ -202,9 +202,10 @@ function NewBooking({ resources, initial, day, onClose, onDone }) {
 }
 
 function BookingDetails({ booking: b, res, can, admin, done, notify }) {
-  const [verify, setVerify] = useState(null), [resched, setResched] = useState(false), [date, setDate] = useState(localDate(res.tz, Date.parse(b.startsAt))), [slot, setSlot] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [guest, setGuest] = useState(null), [verify, setVerify] = useState(null), [resched, setResched] = useState(false), [date, setDate] = useState(localDate(res.tz, Date.parse(b.startsAt))), [slot, setSlot] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const s = Date.parse(b.startsAt), e = Date.parse(b.endsAt), mins = Math.round((e - s) / 60000), buffer = Math.round((Date.parse(b.blockedUntil) - e) / 60000);
   const me = Intl.DateTimeFormat().resolvedOptions().timeZone, started = s <= Date.now(), live = b.status === 'held' || b.status === 'confirmed';
+  useEffect(() => { if (b.guest && can.write) api(`/api/bookings/${b.id}`).then((r) => r.ok && setGuest(r.data.guestDetails ?? false)); }, [b.id, b.guest, can.write]);
   useEffect(() => { if (admin) api(`/api/resources/${b.resourceId}/audit/verify`).then((r) => setVerify(r.ok ? r.data : null)); }, [admin, b.resourceId]);
   async function act(path, body, ok) {
     setBusy(true); setErr('');
@@ -217,6 +218,7 @@ function BookingDetails({ booking: b, res, can, admin, done, notify }) {
       <div><span className={`chip${b.status === 'held' ? ' held' : ''}${b.status === 'cancelled' ? ' err' : ''}`}><i />{STATUS[b.status]}</span></div>
       <div className="rows">
         <div><span>Resource</span><span>{res.name}</span></div>
+        {b.guest && <div><span data-tip="Booked through the public page. Stored encrypted.">Customer</span><span>{guest ? <>{guest.name}<br /><span className="muted small" style={{ fontWeight: 400 }}>{guest.email}</span></> : guest === false ? 'Details pending' : '…'}</span></div>}
         <div><span>{res.tz}</span><span className="tnum">{hhmm(res.tz, s)} – {hhmm(res.tz, e)}</span></div>
         <div><span>Your zone · {me}</span><span className="tnum">{hhmm(me, s)} – {hhmm(me, e)}</span></div>
         <div><span>Length</span><span>{mins} min</span></div>

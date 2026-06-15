@@ -6,7 +6,7 @@ let db, H, tokens, ipN = 0;
 
 before(async () => {
   db = await makeDb('moorly_test_users');
-  Object.assign(process.env, { DATABASE_URL: db.appUrl, AUDIT_HMAC_KEY: 'test-only-key-0123456789abcdef0123456789', TRUST_PROXY: '1' });
+  Object.assign(process.env, { DATABASE_URL: db.appUrl, AUDIT_HMAC_KEY: 'test-only-key-0123456789abcdef0123456789', FIELD_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', TRUST_PROXY: '1' });
   ({ H } = await import('../src/api/handlers.js'));
   tokens = {};
   for (const role of ['admin', 'staff']) tokens[role] = (await (await call('auth.login', { body: { email: `${role}@test.local`, password: PASSWORD } })).json()).token;

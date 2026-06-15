@@ -7,7 +7,7 @@ const YEAR = 2027, FROM = `${YEAR}-01-01`, TO = `${YEAR}-12-31`;
 
 before(async () => {
   db = await makeDb('moorly_test_avail');
-  Object.assign(process.env, { DATABASE_URL: db.appUrl, AUDIT_HMAC_KEY: 'test-only-key-0123456789abcdef0123456789', TRUST_PROXY: '1' });
+  Object.assign(process.env, { DATABASE_URL: db.appUrl, AUDIT_HMAC_KEY: 'test-only-key-0123456789abcdef0123456789', FIELD_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', TRUST_PROXY: '1' });
   ({ H } = await import('../src/api/handlers.js'));
   lib = await import('../src/lib/availability.js');
   bk = await import('../src/lib/booking.js');

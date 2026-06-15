@@ -1,5 +1,6 @@
 import { AppError, getPool, withResourceLock } from './db.js';
 import { appendAudit } from './audit.js';
+import { decryptField } from './crypto.js';
 
 const HOLD_MIN = Number(process.env.HOLD_MINUTES ?? 10);
 const SEL = '*, upper(blocked) AS blocked_until';
@@ -15,7 +16,8 @@ const span = (b) => {
   return s;
 };
 const pub = (r) => ({ id: r.id, resourceId: r.resource_id, kind: r.kind, status: r.status,
-  startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString(), blockedUntil: r.blocked_until.toISOString() });
+  startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString(), blockedUntil: r.blocked_until.toISOString(),
+  holdExpiresAt: r.hold_expires_at ? r.hold_expires_at.toISOString() : null, serviceId: r.service_id ?? null, guest: !!r.guest_token_hash });
 
 export async function createResource(b, actor) {
   const tz = String(b.tz ?? '');
@@ -36,8 +38,29 @@ export async function createResource(b, actor) {
 }
 
 export async function listResources() {
-  const { rows } = await getPool().query('SELECT id, name, tz, buffer_minutes FROM resource ORDER BY id');
-  return rows.map((r) => ({ id: r.id, name: r.name, tz: r.tz, bufferMinutes: r.buffer_minutes }));
+  const { rows } = await getPool().query('SELECT id, name, tz, buffer_minutes, public_booking FROM resource ORDER BY id');
+  return rows.map((r) => ({ id: r.id, name: r.name, tz: r.tz, bufferMinutes: r.buffer_minutes, publicBooking: r.public_booking }));
+}
+
+export async function setPublicBooking(resourceId, b, actor) {
+  const rid = id(resourceId);
+  if (typeof b.publicBooking !== 'boolean') throw new AppError(422, 'invalid', 'publicBooking must be true or false');
+  return withResourceLock(rid, async (c) => {
+    const { rows: [r] } = await c.query('UPDATE resource SET public_booking = $2 WHERE id = $1 RETURNING id, name, tz, buffer_minutes, public_booking', [rid, b.publicBooking]);
+    if (!r) throw new AppError(404, 'not_found');
+    await appendAudit(c, { resourceId: rid, actorId: actor.id, action: b.publicBooking ? 'resource.public_on' : 'resource.public_off', entity: 'resource', entityId: rid });
+    return { id: r.id, name: r.name, tz: r.tz, bufferMinutes: r.buffer_minutes, publicBooking: r.public_booking };
+  });
+}
+
+// Staff view of one booking, with the guest's details decrypted (only for bookings made through the public page).
+export async function getBooking(bookingId) {
+  const bid = id(bookingId);
+  const { rows: [r] } = await getPool().query(`SELECT ${SEL}, guest_name_enc, guest_email_enc FROM booking WHERE id = $1`, [bid]);
+  if (!r) throw new AppError(404, 'not_found');
+  const out = pub(r);
+  if (r.guest_name_enc) out.guestDetails = { name: decryptField(r.guest_name_enc, `booking:${r.id}:name`), email: decryptField(r.guest_email_enc, `booking:${r.id}:email`) };
+  return out;
 }
 
 // Optional from/to (ISO) keep only bookings that overlap that window. The calendar asks for one day or one week at a time.
@@ -94,12 +117,12 @@ export async function createBooking(b, actor) {
       }
     }
     const { rows: [r] } = await c.query(
-      `INSERT INTO booking (resource_id, kind, status, starts_at, ends_at, idempotency_key, hold_expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::int IS NULL THEN NULL ELSE now() + make_interval(mins => $7::int) END)
+      `INSERT INTO booking (resource_id, kind, status, starts_at, ends_at, idempotency_key, hold_expires_at, service_id, guest_token_hash)
+       VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::int IS NULL THEN NULL ELSE now() + make_interval(mins => $7::int) END, $8, $9)
        RETURNING ${SEL}`,
-      [rid, kind, status, startsAt, endsAt, b.idempotencyKey ?? null, status === 'held' ? HOLD_MIN : null]);
-    await appendAudit(c, { resourceId: rid, actorId: actor.id, action: 'booking.create', entity: 'booking',
-      entityId: r.id, payload: { kind, status, startsAt, endsAt } });
+      [rid, kind, status, startsAt, endsAt, b.idempotencyKey ?? null, status === 'held' ? HOLD_MIN : null, b.serviceId ?? null, b.guestTokenHash ?? null]);
+    await appendAudit(c, { resourceId: rid, actorId: actor.id ?? null, action: 'booking.create', entity: 'booking',
+      entityId: r.id, payload: { kind, status, startsAt, endsAt, ...(b.guestTokenHash ? { source: 'public' } : {}) } });
     return pub(r);
   });
 }
@@ -119,6 +142,7 @@ async function change(bookingId, actor, action, set, args, from, also = '') {
   });
 }
 
+export { expireHolds };
 export const cancelBooking = (bid, actor) =>
   change(bid, actor, 'booking.cancel', `status = 'cancelled'`, [], ['held', 'confirmed']);
 export const confirmBooking = (bid, actor) =>
